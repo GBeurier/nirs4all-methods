@@ -57,7 +57,11 @@ estimator:
   adapter: "splitter"
   roles: "[splitter]"
   inputs:
-    y: "required"
+    y: "optional"
+  required_inputs_when:
+    - input: "y"
+      parameter: "y_metric"
+      values: "[euclidean, hamming]"
   params:
     - name: "n_splits"
       type: "int"
@@ -70,9 +74,9 @@ estimator:
     - name: "metric"
       type: "enum"
       default: "euclidean"
-      choices: "[euclidean, manhattan, cosine]"
+      choices: "[euclidean, manhattan, cosine, correlation, chebyshev, mahalanobis]"
     - name: "pca_components"
-      type: "int"
+      type: "double"
       default: 0
       min: 0
 fq_name: "n4m.model_selection.splitters.spxy_fold"

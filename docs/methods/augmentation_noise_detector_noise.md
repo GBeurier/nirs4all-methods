@@ -16,7 +16,7 @@ X_aug = DetectorNoise().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_detector_noise(signal = "absorbance", reference_electrons = 1000000.0, dark_electrons = 0.0, shot_noise = TRUE, read_noise = 100.0, flicker_noise = 0.0, flicker_exponent = 1.0, full_well = 0.0, adc_bits = 0L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L797).
+**R (source-verified):** [`n4m_detector_noise(signal = "absorbance", reference_electrons = 1000000.0, dark_electrons = 0.0, shot_noise = TRUE, read_noise = 100.0, flicker_noise = 0.0, flicker_exponent = 1.0, full_well = 0.0, adc_bits = 0L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L799).
 
 ```r
 library(n4m)

@@ -18,7 +18,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_ridge_blender(profile = "compact", cv = 5L, ridge_lambdas = c(0.0001, 0.01, 1.0, 100.0), regularizer = 0.01, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L695).
+**R (source-verified):** [`n4m_ridge_blender(profile = "compact", cv = 5L, ridge_lambdas = c(0.0001, 0.01, 1.0, 100.0), regularizer = 0.01, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L697).
 
 ```r
 library(n4m)
@@ -76,7 +76,7 @@ let predictions = model.predict(&ctx, x_new)?;
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
-**Python function:** [`aom_ridge_blender(X, y, *, profile: str | int = 'compact', cv: int = 5, fold_ids=None, ridge_lambdas=(0.0001, 0.01, 1.0, 100.0), regularizer: float = 0.01, center_x: bool | None = None, scale_x: bool | None = None, center_y: bool | None = None, scale_y: bool | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L6826). Import it with `from n4m.ensemble import aom_ridge_blender`. It has the parameters of this signature and not those of the table.
+**Python function:** [`aom_ridge_blender(X, y, *, profile: str | int = 'compact', cv: int = 5, fold_ids=None, ridge_lambdas=(0.0001, 0.01, 1.0, 100.0), regularizer: float = 0.01, center_x: bool | None = None, scale_x: bool | None = None, center_y: bool | None = None, scale_y: bool | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L6838). Import it with `from n4m.ensemble import aom_ridge_blender`. It has the parameters of this signature and not those of the table.
 
 ### Parameters
 

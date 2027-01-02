@@ -634,7 +634,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         ),
         "use_cases": "Simulating acquisition-session or instrument-to-instrument affine shifts.",
         "limitations": (
-            "Zero defaults make this a no-op until standard deviations are set. A shared batch "
+            "Set all three deviations to zero for an exact copy. A shared batch "
             "draw models one batch only and does not attach batch labels."
         ),
         "implementation": (
@@ -679,8 +679,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         ),
         "use_cases": "Stress-testing models against failed or unusable contiguous detector regions.",
         "limitations": (
-            "Replacement is centered at zero rather than the local baseline. At the default "
-            "`probability=0`, the operator is a no-op. Overlapping bands may reduce affected coverage."
+            "Replacement is centered at zero rather than the local baseline. At "
+            "`probability=0`, the operator copies the input. Overlapping bands may reduce affected coverage."
         ),
         "implementation": (
             "Python role API `n4m.augmentation.scattering.DeadBandAugmenter`; ABI 2 family "
@@ -1189,8 +1189,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "use_cases": "Constructing a calibration set that covers X-space while reserving the complement for testing.",
         "limitations": (
             "Distances are Euclidean on the original columns by default. Use `metric` to change the "
-            "distance or `pca_components` to project X first. Call `split(X)` without y. The remaining "
+            "distance or `pca_components` to project X first. The remaining "
             "test rows may underrepresent extreme spectra."
+            " In Python, `split(X, y, groups)` ignores `y` and `groups`, as in scikit-learn. Specify either n_train or test_size, never both."
         ),
         "implementation": (
             "Python role API `n4m.model_selection.splitters.KennardStone`; binding class "
@@ -1226,6 +1227,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "The split uses all responses, so reserve a separate blind test set. `n4m.roles.SPXY` accepts"
             " a vector or a matrix. For one response, `n4m.model_selection.splitters.SPXY` requires shape"
             " `(n_samples, 1)`."
+            " Python roles accept `split(X, y, groups)`. Ignore groups. A response vector or matrix aligned with X is required."
         ),
         "implementation": (
             "Python role API `n4m.model_selection.splitters.SPXY`; binding class `SPXYSplitter`; ABI 2 family "
@@ -1252,6 +1254,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "The Python role accepts `x_only`, `euclidean` or `hamming` for `y_metric`. With `x_only` the"
             " folds take turns selecting by X distance alone. Kennard–Stone instead starts one training "
             "set with the farthest pair. Use response-based folds only within training data."
+            " Python roles accept `split(X, y, groups)`. Ignore groups. Joint metrics require y. Set x_only=True to ignore y. Use a single distance rule, since y_metric=None is ambiguous and a Hamming request conflicts with X alone."
         ),
         "implementation": (
             "Python role API `n4m.model_selection.splitters.SPXYFold`; binding class `SPXYFoldSplitter`; ABI 2 family "
@@ -1273,6 +1276,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "limitations": (
             "The Python role accepts `x_only`, `euclidean` or `hamming` for `y_metric`. Group "
             "representatives can hide variation within groups. Fold sizes may differ."
+            " Python roles accept `split(X, y, groups)`. Groups remain required. Joint metrics require y. Use x_only=True to ignore y. A null metric or a conflicting Hamming request fails."
         ),
         "implementation": (
             "Python role API `n4m.model_selection.splitters.SPXYGroupFold`; binding class `SPXYGroupFoldSplitter`; ABI 2 "
@@ -1298,6 +1302,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "limitations": (
             "If several centroids choose the same row, deduplication reduces the training count. Scaling "
             "and the random seed affect the result."
+            " In Python, `split(X, y, groups)` ignores `y` and `groups`, as in scikit-learn."
         ),
         "implementation": (
             "The reference for clustering is scikit-learn 1.4.2 `KMeans` with the same initial centres "
@@ -1323,6 +1328,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "A single extreme response can leave just one row in an occupied uniform bin. Each occupied "
             "bin needs at least two rows. Try `strategy=\"quantile\"` or fewer bins. The Python role "
             "accepts a one-dimensional response. Use a single response per row."
+            " Python roles accept `split(X, y, groups)`. Ignore groups. Supply a single response per row to avoid an ambiguous binning target."
         ),
         "implementation": (
             "Python role API `n4m.model_selection.splitters.KBinsStratified`; binding class `KBinsStratifiedSplitter`; ABI 2 "
@@ -1347,6 +1353,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "The first observed response in each group determines its bin. If responses differ within a "
             "group, reordering rows can change the folds. Large groups can unbalance fold sizes. The "
             "Python role accepts a one-dimensional response. Use a single response per row."
+            " Python roles accept `split(X, y, groups)`. Supply one response and a group per row. Aggregation requires an unambiguous response."
         ),
         "implementation": (
             "Python role API `n4m.model_selection.splitters.BinnedStratifiedGroupKFold`; binding class "
@@ -1371,6 +1378,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "The Python role accepts a one-dimensional response. Use a single response per row. The split"
             " uses y, so reserve independent data for blind testing. Periodic patterns in sorted data can"
             " distort the split."
+            " Python roles accept `split(X, y, groups)`. Ignore groups. Supply one response per row for the ordering."
         ),
         "implementation": (
             "Python role API `n4m.model_selection.splitters.SystematicCircular`; binding class "
@@ -1401,6 +1409,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "The Python names are `SPlitSplitter` and `DataTwinning`. The test twin needs at least two "
             "rows and at most `ceil(n / 2)`. The grouping schedule follows R twinning at compatible sizes "
             "and balances group sizes for other valid test counts."
+            " In Python, `split(X, y, groups)` ignores `y` and `groups`, as in scikit-learn."
         ),
         "implementation": (
             "Python role API `n4m.model_selection.splitters.DataTwinning`; binding class `SPlitSplitter`; ABI 2 family "

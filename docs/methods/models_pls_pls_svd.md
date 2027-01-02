@@ -8,7 +8,7 @@ _Namespace_: **`n4m.transform.specialized`** · _Fully-qualified_: `n4m.transfor
 
 The default two components require at least two response columns. For a single response, set `n_components=1`.
 
-**Python (source-verified):** [`PLSSVD(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5115).
+**Python (source-verified):** [`PLSSVD(*, n_components=2, center_x=True, scale_x=True, center_y=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5200).
 
 ```python
 from n4m.roles import PLSSVD
@@ -20,7 +20,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Use at least two response columns for the default two components. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_pls_svd(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1421).
+**R (source-verified):** [`n4m_pls_svd(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1429).
 
 ```r
 library(n4m)
@@ -44,7 +44,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`PLSSVD.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5484).
+**JavaScript / WASM (source-verified):** [`PLSSVD.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5547).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

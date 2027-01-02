@@ -6,7 +6,7 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.paired_bootstrap` 
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`PairedBootstrap(*, metric='mean_score', interval='bca', confidence=0.95, n_resamples=9999, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3011).
+**Python (source-verified):** [`PairedBootstrap(*, metric='mean_score', interval='bca', confidence=0.95, n_resamples=9999, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3078).
 
 ```python
 from n4m.roles import PairedBootstrap
@@ -16,7 +16,7 @@ result = PairedBootstrap().run(scores)
 
 scores holds the score of each sample for the two models, in two columns. For predictions, choose the metric and give the measured values as y.
 
-**R (source-verified):** [`n4m_paired_bootstrap(metric = "mean_score", interval = "bca", confidence = 0.95, n_resamples = 9999L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1049).
+**R (source-verified):** [`n4m_paired_bootstrap(metric = "mean_score", interval = "bca", confidence = 0.95, n_resamples = 9999L, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1057).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.paired_bootstrap', scores);
 
 scores holds the score of each sample for the two models, in two columns. For predictions, choose the metric and give the measured values as y.
 
-**JavaScript / WASM (source-verified):** [`PairedBootstrap.run(scores)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3209).
+**JavaScript / WASM (source-verified):** [`PairedBootstrap.run(scores)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3254).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

@@ -170,6 +170,7 @@ class SelectorAdapter final : public Adapter {
     n4m_status_t fit(n4m_context_t* ctx, const Params& params, const FitInputs& in) override {
         result_.reset();
         selected_.clear();
+        scaling_.clear();
         n_features_ = 0;
         if (in.Y != nullptr && in.Y->dtype == N4M_DTYPE_F64 && constant(*in.Y)) {
             set_error(ctx, "selection requires a response with nonzero variance");
@@ -198,6 +199,24 @@ class SelectorAdapter final : public Adapter {
         if (st != N4M_OK) return st;
         selected_ = std::move(selected);
         n_features_ = in.X->cols;
+        if (param_index(params.spec(), "scale_x") >= 0 && params.get_bool("scale_x")) {
+            // The downstream model sees the same preprocessing fitted on all training rows.
+            const auto& x = *in.X;
+            const auto* data = static_cast<const double*>(x.data);
+            auto cols = selected_;
+            std::sort(cols.begin(), cols.end());
+            for (const auto j : cols) {
+                double mean = 0, ss = 0;
+                for (std::int64_t i = 0; i < x.rows; ++i) {
+                    const double v = data[i * x.row_stride + j * x.col_stride];
+                    const double delta = v - mean;
+                    mean += delta / static_cast<double>(i + 1);
+                    ss += delta * (v - mean);
+                }
+                scaling_.push_back(mean);
+                scaling_.push_back(ss > 0 ? std::sqrt(ss / static_cast<double>(x.rows - 1)) : 1.0);
+            }
+        }
         result_ = std::move(result);
         return N4M_OK;
     }
@@ -222,6 +241,10 @@ class SelectorAdapter final : public Adapter {
             for (std::size_t j = 0; j < cols.size(); ++j) {
                 dst[i * out.row_stride + static_cast<std::int64_t>(j) * out.col_stride] =
                     src[i * X.row_stride + cols[j] * X.col_stride];
+                if (!scaling_.empty()) {
+                    auto& value = dst[i * out.row_stride + static_cast<std::int64_t>(j) * out.col_stride];
+                    value = (value - scaling_[2 * j]) / scaling_[2 * j + 1];
+                }
             }
         }
         return N4M_OK;
@@ -233,11 +256,16 @@ class SelectorAdapter final : public Adapter {
         put_u64(block.bytes, static_cast<std::uint64_t>(n_features_));
         put_u64(block.bytes, selected_.size());
         for (std::int64_t v : selected_) put_u64(block.bytes, static_cast<std::uint64_t>(v));
+        for (double v : scaling_) {
+            std::uint64_t bits;
+            std::memcpy(&bits, &v, sizeof(bits));
+            put_u64(block.bytes, bits);
+        }
         out.push_back(std::move(block));
         return N4M_OK;
     }
 
-    n4m_status_t load_state(n4m_context_t* ctx, const Params&,
+    n4m_status_t load_state(n4m_context_t* ctx, const Params& params,
                             const std::vector<StateBlock>& blocks) override {
         if (blocks.size() != 1 || blocks[0].tag != kTagSelection || blocks[0].bytes.size() < 16) {
             set_error(ctx, "selector state must be one SEL1 block");
@@ -246,8 +274,9 @@ class SelectorAdapter final : public Adapter {
         const auto& b = blocks[0].bytes;
         const std::uint64_t p = get_u64(b.data());
         const std::uint64_t k = get_u64(b.data() + 8);
+        const bool scale = param_index(params.spec(), "scale_x") >= 0 && params.get_bool("scale_x");
         if (p == 0 || p > (std::uint64_t{1} << 31) || (k == 0 && !rule_.allow_empty) || k > p ||
-            b.size() != 16 + 8 * static_cast<std::size_t>(k)) {
+            b.size() != 16 + (scale ? 24 : 8) * k) {
             set_error(ctx, "selector state has inconsistent sizes");
             return N4M_ERR_CORRUPT_BUFFER;
         }
@@ -258,6 +287,13 @@ class SelectorAdapter final : public Adapter {
         n4m_status_t st = validate(ctx, selected, static_cast<std::int64_t>(p));
         if (st != N4M_OK) return N4M_ERR_CORRUPT_BUFFER;
         selected_ = std::move(selected);
+        scaling_.resize(scale ? 2 * selected_.size() : 0);
+        for (std::size_t j = 0; j < scaling_.size(); ++j) {
+            auto bits = get_u64(b.data() + 16 + 8 * (selected_.size() + j));
+            std::memcpy(&scaling_[j], &bits, sizeof(bits));
+            if (!std::isfinite(scaling_[j]) || (j % 2 && scaling_[j] <= 0))
+                return N4M_ERR_CORRUPT_BUFFER;
+        }
         n_features_ = static_cast<std::int64_t>(p);
         result_.reset();
         return N4M_OK;
@@ -308,6 +344,7 @@ class SelectorAdapter final : public Adapter {
     FitFn fit_fn_;
     SelectionRule rule_;
     std::vector<std::int64_t> selected_;
+    std::vector<double> scaling_;
     std::int64_t n_features_ = 0;
     ResultPtr result_;
 };
@@ -326,7 +363,8 @@ n4m_status_t selector_config(const Params& p, bool store_scores, ConfigPtr& out)
     if (st == N4M_OK) st = n4m_config_set_deflation(raw, N4M_DEFLATION_REGRESSION);
     if (st == N4M_OK) st = n4m_config_set_n_components(raw, static_cast<std::int32_t>(k));
     if (st == N4M_OK) st = n4m_config_set_center_x(raw, 1);
-    if (st == N4M_OK) st = n4m_config_set_scale_x(raw, 0);
+    if (st == N4M_OK) st = n4m_config_set_scale_x(raw, param_index(p.spec(), "scale_x") >= 0 &&
+                                                        p.get_bool("scale_x"));
     if (st == N4M_OK) st = n4m_config_set_center_y(raw, 1);
     if (st == N4M_OK) st = n4m_config_set_scale_y(raw, 0);
     if (st == N4M_OK) st = n4m_config_set_tol(raw, 1e-6);
@@ -828,6 +866,26 @@ std::unique_ptr<Adapter> make_select_uve(const MethodSpec&) {
             auto status = selector_config(p, false, cfg);
             if (status != N4M_OK) return status;
             PlanPtr plan;
+            if (p.get_int("resampling") == 2) {
+                if (in.fold_ids || p.get_double("assessment_fraction") <= 0 ||
+                    p.get_double("noise_scale") != 1e-10 || p.get_bool("small_support_fallback")) {
+                    set_error(ctx, "Cai MC-UVE requires an assessment split and no noise or CV plan");
+                    return N4M_ERR_INVALID_ARGUMENT;
+                }
+                auto draws = draw_source(p, in, "noise_seed");
+                status = draws.validate(*ctx);
+                if (status != N4M_OK) return status;
+                core::McuveParams mp;
+                mp.n_components = i32(p.get_int("n_components"));
+                mp.n_runs = i32(p.get_int("n_runs"));
+                mp.ratio = p.get_double("ratio");
+                mp.assessment_fraction = p.get_double("assessment_fraction");
+                mp.top_k = std::max(mp.n_components, i32(p.get_int("min_features")));
+                auto result = std::make_unique<n4m_method_result_s>();
+                status = core::select_by_mcuve(*ctx, *in.X, *in.Y, mp, draws, *result);
+                if (status == N4M_OK) *out = result.release();
+                return status;
+            }
             if (p.get_int("resampling") == 1) {
                 const auto n = in.X->rows;
                 const auto calibration = static_cast<std::int64_t>(
@@ -925,6 +983,7 @@ std::unique_ptr<Adapter> make_select_cars(const MethodSpec&) {
         cp.one_sd_rule = p.get_int("lv_rule") == 0;
         cp.order = i32(p.get_int("cv_order"));
         cp.original_coefficients = p.get_int("coefficient_units") == 1;
+        cp.libpls_chain = cp.original_coefficients;  // fixed only by libpls_1_95
         return core::select_by_cars(ctx, *in.X, *in.Y, cp, draws, out);
     });
 }

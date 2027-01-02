@@ -159,8 +159,7 @@ def numpy_reference(
     elif call == "digitize":
         values = np.digitize(query, params["edges"], right=False)
     elif call == "crop":
-        end = params["end"]
-        values = query[:, params["start"] : (None if end == -1 else end)]
+        values = query[:, params["start"] : params["end"]]
     else:
         raise ValueError(call)
     return values, {"numpy": version}

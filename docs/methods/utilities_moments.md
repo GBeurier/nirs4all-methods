@@ -6,7 +6,7 @@ _Namespace_: **`n4m.lowlevel.moments`** · _Fully-qualified_: `n4m.lowlevel.mome
 
 **C ABI:** [`n4m_lowlevel_moments_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/lowlevel.h#L13) · [`n4m_lowlevel_moments_subset_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/lowlevel.h#L13) · [`n4m_lowlevel_moments_subtract`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/lowlevel.h#L14). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Moments()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9645).
+**Python (source-verified):** [`Moments()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10269).
 
 ```python
 from n4m.roles import Moments
@@ -16,7 +16,7 @@ result = Moments().run(X, y)
 
 Use one sample per row. Put the corresponding measured responses in y.
 
-**R (source-verified):** [`n4m_moments()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2237).
+**R (source-verified):** [`n4m_moments()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2245).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('utilities.moments', X, struct(), [], y);
 
 Use one row per sample and one column per feature. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`Moments.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10410).
+**JavaScript / WASM (source-verified):** [`Moments.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10485).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -62,7 +62,7 @@ let cxy = result.double_matrix("cxy")?;
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses.
 
-**Python function:** [`moments(X, y, *, row_indices=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L788). Import it with `from n4m.lowlevel.moments import moments`. It has the parameters of this signature and not those of the table.
+**Python function:** [`moments(X, y, *, row_indices=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L800). Import it with `from n4m.lowlevel.moments import moments`. It has the parameters of this signature and not those of the table.
 
 ### Parameters
 

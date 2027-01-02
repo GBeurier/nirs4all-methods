@@ -16,7 +16,7 @@ result = ClusterJaccardMatrix(n_clusters_a=n_clusters_a, n_clusters_b=n_clusters
 
 Use one sample per row. The role requires X only for the row count. Pass any matrix with one row per sample. Give both cluster counts. Assign an integer label to each row. Give each row an integer group code.
 
-**R (source-verified):** [`n4m_cluster_jaccard_matrix(n_clusters_a = NULL, n_clusters_b = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L989).
+**R (source-verified):** [`n4m_cluster_jaccard_matrix(n_clusters_a = NULL, n_clusters_b = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L991).
 
 ```r
 library(n4m)

@@ -64,7 +64,7 @@ Comparison with [libPLS::ecr + ecrpred 1.95](https://www.libpls.net/) using `pre
 
 **C ABI:** [`n4m_estimators_ecr_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L419). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`ECR(*, n_components=2, alpha=0.5, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5462).
+**Python (source-verified):** [`ECR(*, n_components=2, alpha=0.5, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5547).
 
 ```python
 from n4m.roles import ECR
@@ -76,7 +76,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_ecr(n_components = 2L, alpha = 0.5, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1481).
+**R (source-verified):** [`n4m_ecr(n_components = 2L, alpha = 0.5, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1489).
 
 ```r
 library(n4m)
@@ -100,7 +100,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`ECR.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5858).
+**JavaScript / WASM (source-verified):** [`ECR.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5921).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -134,7 +134,7 @@ let predictions = model.predict(&ctx, x_new)?;
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
-**Python function:** [`ecr(X, y, *, alpha: float = 0.5, n_components: int = 2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8876). Import it with `from n4m.estimators.regression.latent import ecr`. It has the parameters of this signature and not those of the table.
+**Python function:** [`ecr(X, y, *, alpha: float = 0.5, n_components: int = 2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8888). Import it with `from n4m.estimators.regression.latent import ecr`. It has the parameters of this signature and not those of the table.
 
 ### Benchmarks
 

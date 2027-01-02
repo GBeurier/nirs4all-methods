@@ -9,8 +9,16 @@ models.classification.pls_da:
   mathematics: >-
     With indicator $Y_{ij}=1$ for class $j$ and zero otherwise, fit the centered calibration
     $Y = X B + E$ in model coordinates. Return the index maximizing the predicted indicator in original response units.
+    For scores $s_j$, softmax returns $\exp(s_j)/\sum_l\exp(s_l)$. These scores are uncalibrated.
+    Bayes normalizes $\pi_j\prod_{l=1}^{C-1} f_{jl}(s_l)$ over the $C$ classes, with training
+    proportion $\pi_j$ and Gaussian kernel densities $f_{jl}$ fitted within class $j$.
+    Both paths leave the decision unchanged. Bayes can prefer another class than `predict`.
+    In the three-class PLS-DA check (seed 998, one component), this happened on 5 of 14 queries.
+    The [caret plsda](https://rdrr.io/cran/caret/man/plsda.html) check uses unscaled indicators.
+    OPLS-DA applies the same probability rules after orthogonal filtering.
   quantitative: true
   parameters:
+    probability: Choose softmax (default) or kernel Bayes (`bayes`). Evaluate calibration on independent data.
     n_components: Total number of latent components fitted to the calibration rows.
     scale_x: Divide training predictors by their sample standard deviations.
     scale_y: Divide centered class indicators by their sample standard deviations.
@@ -25,8 +33,16 @@ models.classification.opls_da:
   mathematics: >-
     With indicator $Y_{ij}=1$ for class $j$ and zero otherwise, fit the centered calibration
     $Y = X B + E$ in model coordinates. Return the index maximizing the predicted indicator in original response units.
+    For scores $s_j$, softmax returns $\exp(s_j)/\sum_l\exp(s_l)$. These scores are uncalibrated.
+    Bayes normalizes $\pi_j\prod_{l=1}^{C-1} f_{jl}(s_l)$ over the $C$ classes, with training
+    proportion $\pi_j$ and Gaussian kernel densities $f_{jl}$ fitted within class $j$.
+    Both paths leave the decision unchanged. Bayes can prefer another class than `predict`.
+    In the three-class PLS-DA check (seed 998, one component), this happened on 5 of 14 queries.
+    The [caret plsda](https://rdrr.io/cran/caret/man/plsda.html) check uses unscaled indicators.
+    OPLS-DA applies the same probability rules after orthogonal filtering.
   quantitative: true
   parameters:
+    probability: Choose softmax (default) or kernel Bayes (`bayes`). Evaluate calibration on independent data.
     n_components: Total number of latent components fitted to the calibration rows.
     pls_components: Predictive count within the total. The remaining components filter orthogonal variation.
     scale_x: Divide training predictors by their sample standard deviations.
@@ -47,7 +63,7 @@ models.classification.pls_lda:
     covariance for linear discriminant classification.
   mathematics: >-
     For score vector $t$, class mean $\mu_c$, prior $\pi_c$ and common covariance $\Sigma$, choose the
-    class maximizing $t^\top\Sigma^{-1}\mu_c-\tfrac12\mu_c^\top\Sigma^{-1}\mu_c+\log\pi_c$.
+    class maximizing $t^\top\Sigma^{-1}\mu_c-\tfrac12\mu_c^\top\Sigma^{-1}\mu_c+\log\pi_c$. Exponentiate these discriminants and divide by their sum to get the pooled Gaussian posterior.
   quantitative: true
   parameters:
     preset: "rchemo uses SVD PLS2 scores before linear discriminant analysis."

@@ -2,30 +2,30 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **298**
+- Curated records: **299**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
 ## Source inputs
 
-- `catalog/methods/selection.bipls.yaml` — SHA-256 `f83ad77f5254728376a48498e126d739b0b11eee6e67722abb49576b7b55dad0`
-- `catalog/methods/selection.interval_select.yaml` — SHA-256 `440780413b0617a66e055a7e192944aaeed2761ab54776b38a5585629474b3c4`
+- `catalog/methods/selection.bipls.yaml` — SHA-256 `6f5f32296f1de81c3230fcbc4855388b9afe3b481e916617fe47171d1fc352c1`
+- `catalog/methods/selection.interval_select.yaml` — SHA-256 `0f4e2f6d35ab4eafeeb632d3dbd0217f77df95e530bc6ea11680b25dba452928`
 - `catalog/methods/selection.shaving.yaml` — SHA-256 `d993675bab97f95a03ba7f206ccc5b91454d6400d9f5bb1c3b7a4dd9f4855103`
-- `catalog/methods/selection.sipls.yaml` — SHA-256 `1ae6a1716721856dadf2f09c987ce332729411b408b70b2874f375b62d31ec71`
+- `catalog/methods/selection.sipls.yaml` — SHA-256 `cc726a30ecc9285a5e216e1c936a80fe79e67bcf8bb021f40bffcca059456486`
 - `catalog/methods/selection.spa.yaml` — SHA-256 `884d541afbb5abea80a4cfc512935a9e38d6c2fd5b7996e91726f1154a29a2b4`
 - `catalog/methods/selection.t2.yaml` — SHA-256 `a53204c959d1a0f0641ab19f19f401913c2fa5ed42c0241577eddee27feac259`
 - `catalog/methods/selection.variable_select.yaml` — SHA-256 `c0ea28e749da55d86d1114265eb2cce287bb9eefe0baf0d49654dcf2fbc27da0`
 - `catalog/methods/selection.vip_spa.yaml` — SHA-256 `33d3a7c11464efa22559c0ad5db10e890135a98fbac7b135bb36011a141d5a0a`
 - `catalog/methods/selection.wvc.yaml` — SHA-256 `6f4ceb5b15b6b7495e0b2b8a673e6d2e0c33ef1a7551dc153c7649f8a1550f28`
 - `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `dfbd233988ab6a97fc891a78dc224150af383c0f1ce1245204192405aa466b9f`
-- `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `4fc58cfff067575d92c338351803a51358d5359ba9c17feeecc719b9d7776a5f`
+- `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `fd1e7095f7113ade046ef0ed8372ef70abf3795f3c1396cd6bea2e85644bad4b`
 - `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `5323bd94455f55dc50ea9e859c1becba090f09967478202fc89e4d15b8dc0b77`
-- `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `58e8bf3d6f1dd8699fb31cb8f02d8c0ae829168c7080b70da459961aeb6db87f`
+- `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `6dc56b210869d472498dbc0b5b2150042d63263872fc8ed43510744661fbd6e3`
 - `docs/_extras/methods_bibliography.py` — SHA-256 `be372297de5107f79029ab621148fe40c014c1cb24f3a6166a7f1ce4f3a5163d`
 - `docs/_extras/scientific_aom.py` — SHA-256 `4382ce57b1b7d87d60c64df78ad1a99c0508db78347e654be71e25f612293468`
-- `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `eed012788303d5081cb689fcec0819a5b832d00a107ffc9cacd75542bcd62277`
+- `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `d3f3f6102e850f00ca336e0d90ef9986d2ac3e87dc620e92cc6860842e7460b7`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `06961db531aee1f71c0dc7fcb648b4fe67cff0d2c010ee5990b9c451a4017949`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `67f28be2738751927509c466c8f9acf6dd3d49c897b91d26e0fd4903847f297e`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `470fceb2ecf10f3cf4890d4150342779fc807a9211f2949ce5f7bdf15d83f0ed`
 
 ## References by documentation page
 
@@ -575,6 +575,12 @@ Breunig, Kriegel, Ng and Sander (2000), *LOF: identifying density-based local ou
 Reference implementations: R `dbscan::lof` 1.3.0, Hahsler, Piekenbrock and Doran (2019), *dbscan: Fast Density-Based Clustering with R*, Journal of Statistical Software 91(1), 1–30, https://doi.org/10.18637/jss.v091.i01; scikit-learn 1.9.1 `sklearn.neighbors.LocalOutlierFactor`, Pedregosa et al. (2011), *Scikit-learn: Machine Learning in Python*, Journal of Machine Learning Research 12, 2825–2830, https://jmlr.org/papers/v12/pedregosa11a.html.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/intrinsic_diagnostics.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_intrinsic_diagnostics.py; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/intrinsic_diagnostics_contract.v1.json
+
+### [`diagnostics_model_comparison`](diagnostics_model_comparison.md) — Paired comparisons of models
+
+Nadeau and Bengio (2003), [Inference for the Generalization Error](https://doi.org/10.1023/A:1024068626366). Demšar (2006), [Statistical Comparisons of Classifiers over Multiple Data Sets](https://www.jmlr.org/papers/v7/demsar06a.html).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model_comparison.cpp and https://github.com/GBeurier/nirs4all-methods/blob/main/parity/model_comparison_reference.py
 
 ### [`diagnostics_paired_bootstrap`](diagnostics_paired_bootstrap.md) — Interval of the difference between two models
 

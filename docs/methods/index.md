@@ -1,6 +1,6 @@
 # Methods catalogue
 
-Browse **293** methods by family. Each row gives the catalogue ID and the Python import path. For example, import a role class from `n4m.roles`. Follow the method link for parameters, examples and validation. [Write a mixed model](write_mixed_model.md) explains trial formulas and adjusted means. See the [scientific reference index](scientific-references.md) for sources.
+Browse **294** methods by family. Each row gives the catalogue ID and the Python import path. For example, import a role class from `n4m.roles`. Follow the method link for parameters, examples and validation. [Write a mixed model](write_mixed_model.md) explains trial formulas and adjusted means. See the [scientific reference index](scientific-references.md) for sources.
 
 **Selection and augmentation inputs.** Supervised selectors require finite data and a varying response. Local mixup and detector noise reject NaN intensities. Other augmenters can propagate missing values. Mixup can spread a missing value to a second spectrum. Handle missing values before augmentation.
 
@@ -106,6 +106,7 @@ diagnostics_hdbscan
 diagnostics_holm_adjust
 diagnostics_linear_sum_assignment
 diagnostics_local_density
+diagnostics_model_comparison
 diagnostics_paired_bootstrap
 diagnostics_pca_monitor
 diagnostics_pca_reference_qc
@@ -715,6 +716,7 @@ wvc_threshold_select
 |---|---|---|
 | [`energy_distance`](diagnostics_energy_distance.md) | `diagnostics.energy_distance` | `n4m.roles.EnergyDistance` |
 | [`group_means`](diagnostics_group_means.md) | `diagnostics.group_means` | `n4m.roles.GroupMeans` |
+| [`model_comparison`](diagnostics_model_comparison.md) | `diagnostics.model_comparison` | `n4m.roles.ModelComparison` |
 | [`paired_bootstrap`](diagnostics_paired_bootstrap.md) | `diagnostics.paired_bootstrap` | `n4m.roles.PairedBootstrap` |
 | [`pca_monitor`](diagnostics_pca_monitor.md) | `diagnostics.pca_monitor` | `n4m.roles.PCAMonitor` |
 | [`permanova`](diagnostics_permanova.md) | `diagnostics.permanova` | `n4m.roles.Permanova` |

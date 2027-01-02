@@ -61,7 +61,7 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 **C ABI:** [`n4m_ensemble_boosting_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L129). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`BoostingPLS(*, n_components=2, n_estimators=50, learning_rate=0.1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4168).
+**Python (source-verified):** [`BoostingPLS(*, n_components=2, n_estimators=50, learning_rate=0.1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4253).
 
 ```python
 from n4m.roles import BoostingPLS
@@ -73,7 +73,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_boosting_pls(n_components = 2L, n_estimators = 50L, learning_rate = 0.1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1259).
+**R (source-verified):** [`n4m_boosting_pls(n_components = 2L, n_estimators = 50L, learning_rate = 0.1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1267).
 
 ```r
 library(n4m)
@@ -97,7 +97,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`BoostingPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4478).
+**JavaScript / WASM (source-verified):** [`BoostingPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4541).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

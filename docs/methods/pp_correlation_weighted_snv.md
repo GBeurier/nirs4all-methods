@@ -6,7 +6,7 @@ _Namespace_: **`n4m.transform.scatter`** · _Fully-qualified_: `n4m.transform.sc
 
 **C ABI:** [`n4m_transform_vsn_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L185) · [`n4m_transform_vsn_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L186) · [`n4m_transform_vsn_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L187) · [`n4m_transform_vsn_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L192) · [`n4m_transform_vsn_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L189). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`CorrelationWeightedSNV(*, eps=1e-12)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6863).
+**Python (source-verified):** [`CorrelationWeightedSNV(*, eps=1e-12)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6948).
 
 ```python
 from n4m.roles import CorrelationWeightedSNV
@@ -18,7 +18,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_correlation_weighted_snv(eps = 1e-12)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1775).
+**R (source-verified):** [`n4m_correlation_weighted_snv(eps = 1e-12)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1783).
 
 ```r
 library(n4m)
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`CorrelationWeightedSNV.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7460).
+**JavaScript / WASM (source-verified):** [`CorrelationWeightedSNV.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7523).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

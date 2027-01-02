@@ -31,7 +31,7 @@ Filter each spectrum with a bank of Gaussian kernels or Grünwald–Letnikov dif
 
 **C ABI:** [`n4m_transform_fck_static_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/specialized.h#L26) · [`n4m_transform_fck_static_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/specialized.h#L31) · [`n4m_transform_fck_static_output_cols`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/specialized.h#L35) · [`n4m_transform_fck_static_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/specialized.h#L32). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`FCKStaticTransformer(*, kernel_size=None, alphas=None, sigmas=None, additional_kernel_sizes=(), mode='nearest', sigma=3, kernel='gaussian', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7538).
+**Python (source-verified):** [`FCKStaticTransformer(*, kernel_size=None, alphas=None, sigmas=None, additional_kernel_sizes=(), mode='nearest', sigma=3, kernel='gaussian', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7623).
 
 ```python
 from n4m.roles import FCKStaticTransformer
@@ -47,7 +47,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_fck_static(kernel_size = NULL, alphas = NULL, sigmas = NULL, additional_kernel_sizes = c(), mode = "nearest", sigma = 3.0, kernel = "gaussian", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1913).
+**R (source-verified):** [`n4m_fck_static(kernel_size = NULL, alphas = NULL, sigmas = NULL, additional_kernel_sizes = c(), mode = "nearest", sigma = 3.0, kernel = "gaussian", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1921).
 
 ```r
 library(n4m)
@@ -72,7 +72,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`FCKStaticTransformer.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8209).
+**JavaScript / WASM (source-verified):** [`FCKStaticTransformer.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8272).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

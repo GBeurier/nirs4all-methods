@@ -11,10 +11,10 @@ Test whether a calibration tolerates complete signal loss inside contiguous dete
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `n_bands` | `int` | `1` | Number of contiguous wavelength regions eligible for the spectral perturbation. Minimum `0`. |
-| `width_low` | `int` | `5` | Low end of the range of defective band widths in channels. Minimum `1`. |
-| `width_high` | `int` | `10` | Inclusive upper width in channels. Use at least width_low (five by default). |
+| `width_low` | `int` | `10` | Low end of the range of defective band widths in channels. Minimum `1`. |
+| `width_high` | `int` | `30` | Inclusive upper width in channels. Use at least width_low (ten by default). |
 | `noise_std` | `double` | `0.05` | Standard deviation of intensities sampled inside a failed band. Minimum `0.0`. |
-| `probability` | `double` | `0.0` | Probability of generating the dead-band perturbation. Minimum `0.0`. Maximum `1.0`. |
+| `probability` | `double` | `1.0` | Probability of generating the dead-band perturbation. Minimum `0.0`. Maximum `1.0`. |
 | `variation_scope` | `enum` | `"sample"` | Draw a separate perturbation for each spectrum or share it across the batch. Values are `sample`, `batch`. |
 | `seed` | `int` (optional) | `0` | Seed that makes random draws reproducible. Minimum `0`. |
 
@@ -24,7 +24,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI:** [`n4m_augmentation_dead_band_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L105) · [`n4m_augmentation_dead_band_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L98) · [`n4m_augmentation_dead_band_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/scattering.h#L108). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`DeadBand(*, n_bands=1, width_low=5, width_high=10, noise_std=0.05, probability=0, variation_scope='sample', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2061).
+**Python (source-verified):** [`DeadBand(*, n_bands=1, width_low=10, width_high=30, noise_std=0.05, probability=1, variation_scope='sample', seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2061).
 
 ```python
 from n4m.roles import DeadBand
@@ -34,7 +34,7 @@ X_aug = DeadBand().augment(X_train)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_dead_band(n_bands = 1L, width_low = 5L, width_high = 10L, noise_std = 0.05, probability = 0.0, variation_scope = "sample", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L845).
+**R (source-verified):** [`n4m_dead_band(n_bands = 1L, width_low = 10L, width_high = 30L, noise_std = 0.05, probability = 1.0, variation_scope = "sample", seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L847).
 
 ```r
 library(n4m)
@@ -99,7 +99,7 @@ Test whether a calibration tolerates complete signal loss inside contiguous dete
 
 Stress-testing models against failed or unusable contiguous detector regions.
 
-Replacement is centered at zero rather than the local baseline. At the default `probability=0`, the operator is a no-op. Overlapping bands may reduce affected coverage.
+One band of 10 to 30 points with probability 1 is a typical, unpublished setting for absorbance spectra. Set `probability=0` for an exact copy. Overlapping bands may reduce affected coverage.
 
 ### Implementation
 

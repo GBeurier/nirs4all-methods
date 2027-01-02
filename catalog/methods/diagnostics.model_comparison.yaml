@@ -1,0 +1,112 @@
+catalog_version: 1
+method_id: "diagnostics.model_comparison"
+family: "diagnostics.model_comparison"
+category: "diagnostics"
+subcategory: "model_comparison"
+since_abi: "2.33.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/model_comparison.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu:
+  - "cpp/src/core/common/distributions.cpp"
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "SciPy"
+      version: "1.17.1"
+      function: "stats.ttest_rel, wilcoxon, binomtest, friedmanchisquare and f.sf (BSD-3-Clause)"
+      doi_or_url: "https://doi.org/10.1038/s41592-019-0686-2"
+    - library: "scikit-posthocs"
+      version: "0.20.0"
+      function: "posthoc_nemenyi_friedman (MIT)"
+      doi_or_url: "https://scikit-posthocs.readthedocs.io/en/latest/generated/scikit_posthocs.posthoc_nemenyi_friedman.html"
+    - library: "R stats"
+      version: "4.3.3"
+      function: "t.test, mcnemar.test, friedman.test and p.adjust (GPL-2 or later, results only)"
+      doi_or_url: "https://stat.ethz.ch/R-manual/R-devel/library/stats/html/mcnemar.test.html"
+  tolerances: []
+  profiles:
+    - id: "paired_designs_v1"
+      operation: "run"
+      kind: "independent_reference"
+      reference: "SciPy 1.17.1 and scikit-posthocs 0.20.0, parity/model_comparison_reference.py"
+      scenario: "Independent paired scores, overlapping training samples, paired binary outcomes and four algorithms on independent data sets."
+      output: "Two-sided p-values and post-hoc adjusted probabilities."
+      metric: "Maximum absolute error 1.244e-14 over 16 cases (limit 1e-10)."
+      test: "bindings/python/tests/test_restore.py:test_model_comparison"
+bench:
+  bench_id: "diagnostics.model_comparison"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "Nadeau, C. and Bengio, Y. (2003). Inference for the Generalization Error. Machine Learning 52, 239–281. https://doi.org/10.1023/A:1024068626366"
+  - "Demšar, J. (2006). Statistical Comparisons of Classifiers over Multiple Data Sets. JMLR 7, 1–30. https://www.jmlr.org/papers/v7/demsar06a.html"
+notes: "One row per matched unit, one column per model. Choose the test according to the sampling design."
+c_surface: "none"
+estimator:
+  kind: "procedure"
+  adapter: "model_comparison"
+  roles: "[generic]"
+  params:
+    - name: "test"
+      type: "enum"
+      default: "paired_t"
+      choices: "[paired_t, wilcoxon, corrected_t, mcnemar, friedman]"
+    - name: "test_train_ratio"
+      type: "double"
+      default: 0.0
+      min: 0.0
+      active_when:
+        parameter: "test"
+        values: "[corrected_t]"
+    - name: "zero_method"
+      type: "enum"
+      default: "wilcox"
+      choices: "[wilcox, pratt, zsplit]"
+      active_when:
+        parameter: "test"
+        values: "[wilcoxon]"
+    - name: "method"
+      type: "enum"
+      default: "auto"
+      choices: "[auto, exact, asymptotic]"
+      active_when:
+        parameter: "test"
+        values: "[wilcoxon]"
+    - name: "correction"
+      type: "bool"
+      default: false
+      active_when:
+        parameter: "test"
+        values: "[wilcoxon]"
+    - name: "mcnemar_method"
+      type: "enum"
+      default: "exact"
+      choices: "[exact, mid_p, corrected, uncorrected]"
+      active_when:
+        parameter: "test"
+        values: "[mcnemar]"
+    - name: "posthoc"
+      type: "enum"
+      default: "none"
+      choices: "[none, nemenyi, holm]"
+      active_when:
+        parameter: "test"
+        values: "[friedman]"
+    - name: "control"
+      type: "int"
+      default: -1
+      min: -1
+      active_when:
+        parameter: "test"
+        values: "[friedman]"
+fq_name: "n4m.stats.model_comparison"
+leaf: "model_comparison"
+legacy_ids:
+  - "diagnostics.model_comparison"
+namespace: "stats"

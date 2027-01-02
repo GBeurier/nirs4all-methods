@@ -28,7 +28,7 @@ Zheng, K., Li, Q., Wang, J., Geng, J., Cao, P., Sui, T., Wang, X. & Du, Y. (2012
 
 ### Mathematical principle
 
-Each of the `n_loops` loops (N) fits PLS on `n_monte_carlo` random subsets of floor(n · `sample_ratio`) rows. The stability of variable j is |mean(b_j)| / sd(b_j) over these fits. Enforced selection keeps the K = round(p r_i) most stable variables, with r_i = a e^(−k i) for i = 1..N, a = (p/2)^(1/(N−1)) and k = ln(p/2)/(N−1), so r_1 = 1 and r_N = 2/p. Adaptive reweighted sampling then draws p indices with replacement, weighted by stability, and their distinct values form the loop's subset. Each subset is cross-validated as in CARS (`n_folds`, `cv_order`, `lv_rule`); the selection is the subset of the first minimum RMSECV.
+The stability path already scores the newly sampled subset including the last one. See [Zheng et al. (2012)](https://www.sciencedirect.com/science/article/pii/S0169743912000032). Each of the `n_loops` loops (N) fits PLS on `n_monte_carlo` random subsets of floor(n · `sample_ratio`) rows. The stability of variable j is |mean(b_j)| / sd(b_j) over these fits. Enforced selection keeps the K = round(p r_i) most stable variables, with r_i = a e^(−k i) for i = 1..N, a = (p/2)^(1/(N−1)) and k = ln(p/2)/(N−1), so r_1 = 1 and r_N = 2/p. Adaptive reweighted sampling then draws p indices with replacement, weighted by stability, and their distinct values form the loop's subset. Each subset is cross-validated as in CARS (`n_folds`, `cv_order`, `lv_rule`); the selection is the subset of the first minimum RMSECV.
 
 Divide the absolute mean coefficient in original units by its sample standard deviation over the Monte Carlo fits (divisor M − 1 for M fits). Constant predictors have zero coefficients and zero stability. A constant nonzero coefficient or an entirely zero stability vector stops the fit.
 
@@ -55,7 +55,7 @@ Current implementation: [cpp/src/core/scars_selection.cpp](https://github.com/GB
 
 **C ABI:** [`n4m_feature_selection_scars_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L226) · [`n4m_feature_selection_scars_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L700). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SCARS(*, n_components=2, n_folds=5, pretreatment='center', n_loops=50, n_monte_carlo=100, sample_ratio=0.7, lv_rule='one_sd', cv_order='sorted', seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8710).
+**Python (source-verified):** [`SCARS(*, n_components=2, n_folds=5, pretreatment='center', n_loops=50, n_monte_carlo=100, sample_ratio=0.7, lv_rule='one_sd', cv_order='sorted', seed=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9306).
 
 ```python
 from n4m.roles import SCARS
@@ -67,7 +67,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_scars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_loops = 50L, n_monte_carlo = 100L, sample_ratio = 0.7, lv_rule = "one_sd", cv_order = "sorted", seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2081).
+**R (source-verified):** [`n4m_scars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_loops = 50L, n_monte_carlo = 100L, sample_ratio = 0.7, lv_rule = "one_sd", cv_order = "sorted", seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2089).
 
 ```r
 library(n4m)
@@ -91,7 +91,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`SCARS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9406).
+**JavaScript / WASM (source-verified):** [`SCARS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9475).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

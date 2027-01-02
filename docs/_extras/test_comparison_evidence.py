@@ -335,7 +335,7 @@ def test_crop_reference_keeps_open_ended_slices_out_of_the_old_profile():
     step["operator"] = POSITIONAL_CROP_REFERENCE
     expose_crop_reference(row, recipe, runtime)
     assert row["symbol"] == POSITIONAL_CROP_REFERENCE and row["version"] == "2.5.5"
-    np.testing.assert_array_equal(positional_crop(np.array([[1, 2, 3]]), 1, -1), [[2, 3]])
+    np.testing.assert_array_equal(positional_crop(np.array([[1, 2, 3]]), 1, -1), [[2]])
 
 
 _CHAIN_SCOPE = "PLS-logistic on the two evaluated multiclass hold-out scopes; not a universal R/scikit-learn equivalence"

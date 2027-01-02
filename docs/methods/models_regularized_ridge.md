@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.regression.regularized`** · _Fully-qualified_: `
 
 **C ABI:** [`n4m_estimators_ridge_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L177). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Ridge(*, alpha=1, center_x=True, scale_x=True, center_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5178).
+**Python (source-verified):** [`Ridge(*, alpha=1, center_x=True, scale_x=True, center_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5263).
 
 ```python
 from n4m.roles import Ridge
@@ -18,7 +18,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_ridge(alpha = 1.0, center_x = TRUE, scale_x = TRUE, center_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1433).
+**R (source-verified):** [`n4m_ridge(alpha = 1.0, center_x = TRUE, scale_x = TRUE, center_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1441).
 
 ```r
 library(n4m)
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`Ridge.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5551).
+**JavaScript / WASM (source-verified):** [`Ridge.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5614).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -76,7 +76,7 @@ let predictions = model.predict(&ctx, x_new)?;
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
-**Python function:** [`ridge(X, y, *, alpha: float = 1.0, center_x: bool | None = None, scale_x: bool | None = None, center_y: bool | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8540). Import it with `from n4m.estimators.regression.regularized import ridge`. It has the parameters of this signature and not those of the table.
+**Python function:** [`ridge(X, y, *, alpha: float = 1.0, center_x: bool | None = None, scale_x: bool | None = None, center_y: bool | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8552). Import it with `from n4m.estimators.regression.regularized import ridge`. It has the parameters of this signature and not those of the table.
 
 ### Parameters
 

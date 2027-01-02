@@ -14,7 +14,7 @@ This operation has no declared tuning parameters.
 
 **C ABI:** [`n4m_transform_baseline_center_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L83) · [`n4m_transform_baseline_center_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L84) · [`n4m_transform_baseline_center_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L85) · [`n4m_transform_baseline_center_inverse_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L91) · [`n4m_transform_baseline_center_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L95) · [`n4m_transform_baseline_center_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scaling.h#L87). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`BaselineCenter()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6734).
+**Python (source-verified):** [`BaselineCenter()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6819).
 
 ```python
 from n4m.roles import BaselineCenter
@@ -26,7 +26,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_baseline()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1727).
+**R (source-verified):** [`n4m_baseline()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1735).
 
 ```r
 library(n4m)
@@ -50,7 +50,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`BaselineCenter.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7244).
+**JavaScript / WASM (source-verified):** [`BaselineCenter.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7307).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

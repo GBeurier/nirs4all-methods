@@ -10,7 +10,7 @@ Explore how temperature changes may shift, broaden and rescale near-infrared ban
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `temperature_delta` | `double` | `0.0` | Fixed temperature change in degrees Celsius. The default of zero leaves spectra unchanged. |
+| `temperature_delta` | `double` | `5.0` | Fixed temperature change in degrees Celsius. Explicit zero leaves spectra unchanged. |
 | `use_temp_range` | `bool` | `false` | Draw the change in temperature separately for each spectrum. |
 | `temp_low` | `double` | `-5.0` | Lower bound on sampled temperature change in degrees Celsius. |
 | `temp_high` | `double` | `5.0` | Upper bound on sampled temperature change in degrees Celsius. |
@@ -26,7 +26,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI:** [`n4m_augmentation_temperature_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L21) · [`n4m_augmentation_temperature_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L13) · [`n4m_augmentation_temperature_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/augmentation/instrument.h#L24). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Temperature(*, temperature_delta=0, use_temp_range=False, temp_low=-5, temp_high=5, enable_shift=True, enable_intensity=True, enable_broadening=True, region_specific=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1694).
+**Python (source-verified):** [`Temperature(*, temperature_delta=5, use_temp_range=False, temp_low=-5, temp_high=5, enable_shift=True, enable_intensity=True, enable_broadening=True, region_specific=True, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L1694).
 
 ```python
 from n4m.roles import Temperature
@@ -36,7 +36,7 @@ X_aug = Temperature().augment(X_train, axis=axis)
 
 Use one sample per row. List wavelengths in column order.
 
-**R (source-verified):** [`n4m_temperature(temperature_delta = 0.0, use_temp_range = FALSE, temp_low = -5.0, temp_high = 5.0, enable_shift = TRUE, enable_intensity = TRUE, enable_broadening = TRUE, region_specific = TRUE, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L779).
+**R (source-verified):** [`n4m_temperature(temperature_delta = 5.0, use_temp_range = FALSE, temp_low = -5.0, temp_high = 5.0, enable_shift = TRUE, enable_intensity = TRUE, enable_broadening = TRUE, region_specific = TRUE, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L781).
 
 ```r
 library(n4m)
@@ -110,7 +110,7 @@ Explore how temperature changes may shift, broaden and rescale near-infrared ban
 
 ### Limits and validation
 
-Supply finite, strictly increasing wavelengths in nm. Use these coefficients for sensitivity studies. Their experimental basis is unverified. The default temperature change is zero. Enable range sampling to draw from −5 to +5 °C by default.
+Supply finite, strictly increasing wavelengths in nm. Use these coefficients for sensitivity studies. The default +5 °C is a typical, unpublished setting for absorbance spectra. An axis far from the modeled bands may show no effect. Enable range sampling to draw from −5 to +5 °C by default.
 
 ### Implementation
 

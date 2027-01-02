@@ -271,6 +271,7 @@ if(TARGET n4m_c_static)
 
     add_executable(n4m_internal_tests
         test_internal_rng_choice.cpp
+        test_wavelet_banks.cpp
         test_banded_solver_penalty.cpp
         test_internal_draws.cpp
         test_uve_monte_carlo.cpp

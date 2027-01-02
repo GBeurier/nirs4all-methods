@@ -17,7 +17,7 @@ Enhance overlapping bands and suppress linear backgrounds while retaining the wa
 
 **C ABI:** [`n4m_transform_second_derivative_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L111) · [`n4m_transform_second_derivative_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L113) · [`n4m_transform_second_derivative_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/smoothing.h#L115). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SecondDerivative(*, delta=1, edge_order=2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6366).
+**Python (source-verified):** [`SecondDerivative(*, delta=1, edge_order=2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6451).
 
 ```python
 from n4m.roles import SecondDerivative
@@ -29,7 +29,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_second_derivative(delta = 1.0, edge_order = 2L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1655).
+**R (source-verified):** [`n4m_second_derivative(delta = 1.0, edge_order = 2L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1663).
 
 ```r
 library(n4m)
@@ -53,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`SecondDerivative.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6858).
+**JavaScript / WASM (source-verified):** [`SecondDerivative.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6921).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

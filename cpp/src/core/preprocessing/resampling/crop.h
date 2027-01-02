@@ -1,17 +1,4 @@
 /* SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later */
-/*
- * Internal C engine for CropTransformer (column-slice [start, end)). The
- * public C ABI lives in n4m.h and is implemented in
- * c_api/c_api_resampling.cpp.
- *
- * Reference: nirs4all.operators.transforms.features.CropTransformer.
- *
- * Algorithm (stateless):
- *   end_eff = (end < 0 || end > cols) ? cols : end
- *   out[i, k] = X[i, start + k]   for k in [0, end_eff - start)
- *
- * `end == -1` means "clamp to cols" (mirrors nirs4all's `end is None` flag).
- */
 #ifndef N4M_CORE_PP_RESAMPLING_CROP_H
 #define N4M_CORE_PP_RESAMPLING_CROP_H
 
@@ -23,9 +10,11 @@ extern "C" {
 
 typedef struct n4m_pp_crop_state_t n4m_pp_crop_state_t;
 
-/* Allocate a crop state. `start >= 0`. `end == -1` selects "to end of row";
- * any `end > start` slices [start, end). `end > cols` is clamped at
- * transform time. */
+static inline int64_t n4m_pp_crop_bound(int64_t index, int64_t width) {
+    if (index < 0) return index < -width ? 0 : width + index;
+    return index > width ? width : index;
+}
+
 n4m_pp_crop_state_t* n4m_pp_crop_state_new(int64_t start, int64_t end);
 
 void n4m_pp_crop_state_free(n4m_pp_crop_state_t* state);

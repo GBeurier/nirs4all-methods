@@ -75,7 +75,7 @@ Comparison with [chemometrics::prm (returned coefficients) 1.4.4](https://rdrr.i
 
 **C ABI:** [`n4m_estimators_robust_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L101). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`RobustPLS(*, n_components=2, huber_k=0, max_irls_iter=30, center_x=True, scale_x=False, center_y=True, scale_y=False, weighting='prm', tol=0, centring='l1_median', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5234).
+**Python (source-verified):** [`RobustPLS(*, n_components=2, huber_k=0, max_irls_iter=30, center_x=True, scale_x=False, center_y=True, scale_y=False, weighting='prm', tol=0, centring='l1_median', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5319).
 
 ```python
 from n4m.roles import RobustPLS
@@ -87,7 +87,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_robust_pls(n_components = 2L, huber_k = 0.0, max_irls_iter = 30L, center_x = TRUE, scale_x = FALSE, center_y = TRUE, scale_y = FALSE, weighting = "prm", tol = 0.0, centring = "l1_median", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1445).
+**R (source-verified):** [`n4m_robust_pls(n_components = 2L, huber_k = 0.0, max_irls_iter = 30L, center_x = TRUE, scale_x = FALSE, center_y = TRUE, scale_y = FALSE, weighting = "prm", tol = 0.0, centring = "l1_median", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1453).
 
 ```r
 library(n4m)
@@ -111,7 +111,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`RobustPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5637).
+**JavaScript / WASM (source-verified):** [`RobustPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5700).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -145,7 +145,7 @@ let predictions = model.predict(&ctx, x_new)?;
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
-**Python function:** [`robust_pls(X, y, *, huber_k: float = 4.0, max_irls_iter: int = 30, n_components: int = 2, center_x: bool | None = None, scale_x: bool | None = False, center_y: bool | None = None, scale_y: bool | None = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8788). Import it with `from n4m.estimators.regression.robust import robust_pls`. It has the parameters of this signature and not those of the table.
+**Python function:** [`robust_pls(X, y, *, huber_k: float = 4.0, max_irls_iter: int = 30, n_components: int = 2, center_x: bool | None = None, scale_x: bool | None = False, center_y: bool | None = None, scale_y: bool | None = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8800). Import it with `from n4m.estimators.regression.robust import robust_pls`. It has the parameters of this signature and not those of the table.
 
 ### Benchmarks
 

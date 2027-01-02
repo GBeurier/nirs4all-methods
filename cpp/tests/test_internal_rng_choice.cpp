@@ -180,7 +180,10 @@ int run_internal_presets_tests();
 // test_internal_draws.cpp.
 int run_internal_draws_tests();
 
+int run_wavelet_bank_tests();
+
 int main() {
+    g_failures += run_wavelet_bank_tests();
     test_bounded();
     test_integers();
     test_advance_resets_cache();

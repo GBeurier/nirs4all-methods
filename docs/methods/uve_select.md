@@ -14,16 +14,17 @@ Remove wavelengths whose coefficient stability is comparable to that of syntheti
 | `n_components` | `int` | `2` | Number of latent components extracted (k). With `resampling=monte_carlo` it is the largest number tried by cross-validation. Minimum `1`. |
 | `noise_features` | `int` | `0` | Number of artificial predictors in `plan`. Zero uses one per wavelength, as `plsvarsel` always does. Minimum `0`. |
 | `noise_scale` | `double` | `1e-10` | Strictly positive upper bound for uniform artificial noise. The plsvarsel preset uses one by default. |
-| `noise_seed` | `int` (optional) | `0` | Seed for the appended noise variables. Minimum `0`. |
+| `noise_seed` | `int` (optional) | `0` | Seed for random sampling and any appended noise variables. Minimum `0`. |
 | `min_features` | `int` | `0` | Minimum retained wavelength count. Minus one uses the requested component count. Zero disables completion and the `plsvarsel` replacement. Minimum `-1`. |
 | `cv` | `int` | `0` | Number of folds in `plan`, with zero selecting leave-one-out in the absence of supplied folds. `plsvarsel` requires zero. Minimum `0`. |
-| `resampling` | `enum` | `"plan"` | Use the supplied validation plan or sample calibration subsets with an inner leave-one-out component search. Values are `plan`, `monte_carlo`. |
+| `resampling` | `enum` | `"plan"` | Choose plan, monte_carlo with an inner leave-one-out component search, or cai_li_shao_2008 with a reserved assessment set. Values are `plan`, `monte_carlo`, `cai_li_shao_2008`. |
 | `n_runs` | `int` | `3` | Number of calibration resamples in the Monte Carlo procedure. Minimum `2`. |
 | `ratio` | `double` | `0.75` | Fraction in (0, 1) for Monte Carlo sampling. Leave at least three calibration rows and one test row. |
 | `stability_threshold` | `double` | `-1.0` | In the Monte Carlo procedure, a nonnegative reliability cutoff or minus one for the maximum artificial stability. Minimum `-1.0`. |
 | `small_support_fallback` | `bool` | `false` | Replace at most A+1 raw picks by the top A stability scores when completion is enabled. |
 | `threshold_percentile` | `double` | `-1.0` | Percentile of absolute noise stability in Monte Carlo resampling. Negative one disables the override. Mutually exclusive with a fixed stability threshold. Minimum `-1`. Maximum `100`. |
-| `preset` | `enum` | `"none"` | plsvarsel chooses Monte Carlo subsets, unit-amplitude noise and the small-support replacement when completion is enabled. Values are `none`, `plsvarsel`. |
+| `assessment_fraction` | `double` | `0.2` | Share of rows reserved for prefix selection, rounded up (default 0.2). Minimum `0.0`. Maximum `1.0`. |
+| `preset` | `enum` | `"none"` | cai_li_shao_2008 uses 100 half-samples. plsvarsel chooses Monte Carlo subsets, unit-amplitude noise and the small-support replacement when completion is enabled. Values are `none`, `plsvarsel`, `cai_li_shao_2008`. |
 
 A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
@@ -34,6 +35,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
 | `plsvarsel` | plsVarSel 0.10.0 mcuve_pls | `resampling=monte_carlo` | `noise_scale=1.0`, `small_support_fallback=true` |
+| `cai_li_shao_2008` | Cai, Li and Shao (2008), Monte Carlo uninformative variable elimination | `resampling=cai_li_shao_2008` | `ratio=0.5`, `n_runs=100` |
 
 ## Explanations
 
@@ -43,7 +45,7 @@ Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., Vandeginste, B. M. & 
 
 ### Mathematical principle
 
-The default `plan` procedure appends low-amplitude uniform noise (default amplitude $10^{-10}$) and takes coefficient stabilities across training folds, using leave-one-out when `cv` is zero and no folds are supplied. The `plsvarsel` preset uses one uniform $[0,1)$ column per original feature and a configurable number of random calibration subsets of $\lfloor n\,\mathrm{ratio}\rfloor$ rows, selecting the component count by leave-one-out PRESS within each subset. It requires a single response and generates its own subsets.
+The default `plan` procedure appends low-amplitude uniform noise (default amplitude $10^{-10}$) and takes coefficient stabilities across training folds, using leave-one-out when `cv` is zero and no folds are supplied. The `plsvarsel` preset uses one uniform $[0,1)$ column per original feature and a configurable number of random calibration subsets of $\lfloor n\,\mathrm{ratio}\rfloor$ rows, selecting the component count by leave-one-out PRESS within each subset. It requires a single response and generates its own subsets. The [Cai, Li and Shao (2008)](https://doi.org/10.1016/j.chemolab.2007.10.001) option reserves assessment rows before sampling and fits PLS without artificial columns. Rank real columns by $|\bar b|/s$ on repeated calibration subsamples. Fit ranked prefixes on all calibration rows starting at the larger of the component count and the requested minimum. Keep the first minimum assessment RMSE. These assessment rows were used for selection and cannot estimate final performance.
 
 In `plan`, each variable's stability is the maximum across responses of $|\bar b|/\max(s,\epsilon|\bar b|)$, where $s$ is the sample standard deviation of the coefficient across fits (divisor number of fits minus one) and $\epsilon$ is machine epsilon. A zero mean scores zero. In the single-response `plsvarsel` preset, stability is $|\bar b|/s$ for positive sample SD and zero when $s=0$. Both procedures keep real wavelengths whose stability strictly exceeds the cutoff. The cutoff is the largest noise stability unless supplied for the Monte Carlo procedure. Centner completion appends the highest-ranked remaining wavelengths to reach the requested minimum. With `small_support_fallback` enabled and a nonzero `min_features`, the selector replaces a raw subset of at most $A+1$ wavelengths with the top $A$, where $A=\min(k,n,p)$ for $k$ requested components, $n$ rows and $p$ real wavelengths. The generic minimum is applied after any replacement. With the default `min_features=0`, the result can be empty.
 
@@ -81,7 +83,7 @@ Raw and completed supports, stability scores and noise threshold.
 
 **C ABI:** [`n4m_feature_selection_uve_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L123) · [`n4m_feature_selection_uve_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L712). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`UVE(*, n_components=2, noise_features=0, noise_scale=1e-10, noise_seed=None, min_features=0, cv=0, resampling='plan', n_runs=3, ratio=0.75, stability_threshold=-1, small_support_fallback=False, threshold_percentile=-1, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9034).
+**Python (source-verified):** [`UVE(*, n_components=2, noise_features=0, noise_scale=1e-10, noise_seed=None, min_features=0, cv=0, resampling='plan', n_runs=3, ratio=0.75, stability_threshold=-1, small_support_fallback=False, threshold_percentile=-1, assessment_fraction=0.2, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9633).
 
 ```python
 from n4m.roles import UVE
@@ -93,7 +95,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_uve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = 0L, cv = 0L, resampling = "plan", n_runs = 3L, ratio = 0.75, stability_threshold = -1.0, small_support_fallback = FALSE, threshold_percentile = -1.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2129).
+**R (source-verified):** [`n4m_uve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = 0L, cv = 0L, resampling = "plan", n_runs = 3L, ratio = 0.75, stability_threshold = -1.0, small_support_fallback = FALSE, threshold_percentile = -1.0, assessment_fraction = 0.2, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2137).
 
 ```r
 library(n4m)
@@ -117,7 +119,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`UVE.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9776).
+**JavaScript / WASM (source-verified):** [`UVE.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9850).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

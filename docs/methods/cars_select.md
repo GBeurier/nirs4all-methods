@@ -26,7 +26,7 @@ Identify wavelengths with strong PLS coefficients through repeated competitive s
 | `max_iter` | `int` | `100` | Maximum number of outer elimination iterations in carsAlgo. Minimum `1`. |
 | `n_monte_carlo` | `int` | `50` | Calibration subsamples per elimination iteration in carsAlgo. Minimum `1`. |
 | `n_variables_ratio_start` | `double` | `1.0` | Initial fraction for a geometric schedule. Set the end fraction to request both endpoints. Minimum `0`. Maximum `1`. |
-| `n_variables_ratio_end` | `double` | `0.0` | Final fraction retained before adaptive sampling. Zero keeps the published libPLS schedule with unit start. Minimum `0`. Maximum `1`. |
+| `n_variables_ratio_end` | `double` | `0.0` | Final fraction retained before adaptive sampling. Zero uses the paper endpoints 1 and 2/p in the default chain. Minimum `0`. Maximum `1`. |
 | `preset` | `enum` | `"none"` | The libpls_1_95 preset ranks coefficients in the original units of X even after autoscaling. The auswahl_0_9 preset uses independent chains and carsalgo_0_5 uses centred replicates. Values are `none`, `auswahl_0_9`, `carsalgo_0_5`, `carsalgo_0_5_no_plot`, `libpls_1_95`. |
 
 ### Presets
@@ -48,7 +48,7 @@ Li, H., Liang, Y., Xu, Q. & Cao, D. (2009). *Key wavelengths screening using com
 
 ### Mathematical principle
 
-Each single-chain round fits PLS on a random sample of rows. Rank wavelengths by absolute coefficients after the chosen pretreatment. With autoscaling these are coefficients in standard deviation units. Apply an exponentially decreasing cutoff, then draw p indices with replacement in proportion to the surviving magnitudes. Their distinct values form the next subset. Return the first subset with minimum RMSECV over the rounds.
+Each single-chain round fits PLS on a random sample of rows. Rank wavelengths by absolute coefficients after the chosen pretreatment. With autoscaling these are coefficients in standard deviation units. Apply an exponentially decreasing cutoff, then draw p indices with replacement in proportion to the surviving magnitudes. Their distinct values form the next subset. Return the first subset with minimum RMSECV over the rounds. Following [Li et al. (2009), Fig. 3](https://pubmed.ncbi.nlm.nih.gov/19616692/), score the newly drawn set each time, including the final draw. In contrast, `libpls_1_95` scores each incoming set, starts its decay one step ahead and omits the last draw from scoring.
 
 For $N$ Monte Carlo rounds and $p$ initial wavelengths, index rounds $i=0,\ldots,N-1$. The exponential schedule targets $p(2/p)^{i/(N-1)}$ wavelengths before integer rounding. In each round, fit up to $A$ PLS components to the calibration subsample and rank the wavelengths still under consideration by absolute coefficients. The auswahl 0.9.0 adaptation runs independent paths to a target size. Each step retains a weighted base sample of size $k$ without replacement and adds weighted draws with replacement. Lowest mean fold MSE selects among final supports. The carsAlgo 0.5.0 path instead schedules $\lceil(p/4)\exp(-t/2)\rceil$ variables at iteration $t$ and advances with the best of several Monte Carlo subsets scored by pooled RMSECV.
 
@@ -84,7 +84,7 @@ Selected variables, coefficients, RMSECV and retained ratio per run.
 
 **C ABI:** [`n4m_feature_selection_cars_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L169) · [`n4m_feature_selection_cars_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L648). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`CARS(*, n_components=2, n_folds=5, pretreatment='center', n_runs=50, lv_rule='one_sd', cv_order='sorted', seed=0, procedure='single_chain', top_k=0, n_sample_runs=100, n_cars_runs=20, fit_samples_ratio=0.9, max_iter=100, n_monte_carlo=50, n_variables_ratio_start=1, n_variables_ratio_end=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8015).
+**Python (source-verified):** [`CARS(*, n_components=2, n_folds=5, pretreatment='center', n_runs=50, lv_rule='one_sd', cv_order='sorted', seed=0, procedure='single_chain', top_k=0, n_sample_runs=100, n_cars_runs=20, fit_samples_ratio=0.9, max_iter=100, n_monte_carlo=50, n_variables_ratio_start=1, n_variables_ratio_end=0, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8608).
 
 ```python
 from n4m.roles import CARS
@@ -96,7 +96,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_cars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L, procedure = "single_chain", top_k = 0L, n_sample_runs = 100L, n_cars_runs = 20L, fit_samples_ratio = 0.9, max_iter = 100L, n_monte_carlo = 50L, n_variables_ratio_start = 1.0, n_variables_ratio_end = 0.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1991).
+**R (source-verified):** [`n4m_cars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L, procedure = "single_chain", top_k = 0L, n_sample_runs = 100L, n_cars_runs = 20L, fit_samples_ratio = 0.9, max_iter = 100L, n_monte_carlo = 50L, n_variables_ratio_start = 1.0, n_variables_ratio_end = 0.0, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1999).
 
 ```r
 library(n4m)
@@ -120,7 +120,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`CARS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8682).
+**JavaScript / WASM (source-verified):** [`CARS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8748).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

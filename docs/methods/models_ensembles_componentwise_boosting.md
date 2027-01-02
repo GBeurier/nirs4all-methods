@@ -6,7 +6,7 @@ _Namespace_: **`n4m.ensemble`** · _Fully-qualified_: `n4m.ensemble.componentwis
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`ComponentwiseBoosting(*, constant_feature='center', zero_scale='exact', center=True, nu=0.1, mstop=100, offset=(), preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4190).
+**Python (source-verified):** [`ComponentwiseBoosting(*, constant_feature='center', zero_scale='exact', center=True, nu=0.1, mstop=100, offset=(), preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4275).
 
 ```python
 from n4m.roles import ComponentwiseBoosting
@@ -18,7 +18,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_componentwise_boosting(constant_feature = "center", zero_scale = "exact", center = TRUE, nu = 0.1, mstop = 100L, offset = c(), preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1265).
+**R (source-verified):** [`n4m_componentwise_boosting(constant_feature = "center", zero_scale = "exact", center = TRUE, nu = 0.1, mstop = 100L, offset = c(), preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1273).
 
 ```r
 library(n4m)
@@ -42,7 +42,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`ComponentwiseBoosting.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4516).
+**JavaScript / WASM (source-verified):** [`ComponentwiseBoosting.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4579).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

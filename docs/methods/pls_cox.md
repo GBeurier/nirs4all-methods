@@ -60,7 +60,7 @@ Comparison with [plsRcox::coxplsDR](https://doi.org/10.1093/bioinformatics/btu66
 
 **C ABI:** [`n4m_estimators_pls_cox_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/survival.h#L25). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PLSCox(*, n_components=2, max_iter=50, tol=1e-10)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4334).
+**Python (source-verified):** [`PLSCox(*, n_components=2, max_iter=50, tol=1e-10)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4419).
 
 ```python
 from n4m.roles import PLSCox
@@ -72,7 +72,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. The two response columns are time and event indicator. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_pls_cox(n_components = 2L, max_iter = 50L, tol = 1e-10)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1289).
+**R (source-verified):** [`n4m_pls_cox(n_components = 2L, max_iter = 50L, tol = 1e-10)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1297).
 
 ```r
 library(n4m)
@@ -96,7 +96,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Give time and event status (0 or 1) in two columns.
 
-**JavaScript / WASM (source-verified):** [`PLSCox.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4658).
+**JavaScript / WASM (source-verified):** [`PLSCox.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4721).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

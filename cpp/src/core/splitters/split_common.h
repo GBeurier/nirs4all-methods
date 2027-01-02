@@ -75,6 +75,7 @@ typedef struct {
     const double* X;
     const double* Y;
     n4m_packed_rows_t x, y;
+    double* centered;
     double* norms; /* of the rows of X, for the cosine distance */
     double scale_x, scale_y;
     int64_t rows;

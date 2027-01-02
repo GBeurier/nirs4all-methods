@@ -11,6 +11,7 @@
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <numeric>
 #include <vector>
 
 #include "core/aom_selection.hpp"
@@ -364,7 +365,12 @@ class PlsHeadClassifier : public ClassifierAdapter {
 
 class PlsLdaClassifier final : public PlsHeadClassifier {
   public:
-    PlsLdaClassifier() : PlsHeadClassifier(false, N4M_ALGO_PLS_DA) {}
+    // Posterior normalization needs no extra state. Keep the 2.32 header.
+    std::uint64_t state_capabilities() const noexcept override {
+        return capabilities() & ~N4M_CAP_PREDICT_PROBA;
+    }
+
+    PlsLdaClassifier() : PlsHeadClassifier(true, N4M_ALGO_PLS_DA) {}
 
   protected:
     n4m_status_t fit_head(n4m_context_t* ctx, const Params&, const std::vector<double>& scores,
@@ -377,8 +383,17 @@ class PlsLdaClassifier final : public PlsHeadClassifier {
         return core::fit_pls_lda_head(*ctx, scores, labels, n, k, n_classes(), head_);
     }
     void head_scores(const double* latent, std::int64_t n, double* decision,
-                     double*) const override {
+                     double* proba) const override {
         core::pls_lda_decision(head_, latent, n, decision);
+        const auto c = static_cast<std::size_t>(n_classes());
+        for (std::int64_t i = 0; i < n; ++i) {
+            const double top = *std::max_element(decision, decision + c);
+            double sum = 0;
+            for (std::size_t j = 0; j < c; ++j) sum += proba[j] = std::exp(decision[j] - top);
+            for (std::size_t j = 0; j < c; ++j) proba[j] /= sum;
+            decision += c;
+            proba += c;
+        }
     }
     n4m_status_t save_head_params(n4m_state_writer_t* w) const override {
         n4m_state_write_f64_array(w, head_.inv_means.data(),
@@ -544,9 +559,70 @@ class ClassScoreModel : public ClassifierAdapter {
     ModelPtr model_;
 };
 
+// caret::plsda fits independent Gaussian kernel densities for the first C-1
+// scores. Keep the fitted grids, so inference never needs calibration rows.
+constexpr std::size_t grid_size = 512;
+constexpr std::size_t grid_stride = grid_size + 2;
+
+bool fit_density(std::vector<double>& x, double* grid) {
+    if (x.size() < 2) return false;
+    std::sort(x.begin(), x.end());
+    const double n = static_cast<double>(x.size());
+    const double mean = std::accumulate(x.begin(), x.end(), 0.0) / n;
+    double ss = 0;
+    for (double v : x) ss += (v - mean) * (v - mean);
+    const auto quantile = [&](double p) {
+        const double t = (n - 1) * p;
+        const auto i = static_cast<std::size_t>(t);
+        return x[i] + (t - static_cast<double>(i)) * (x[i + 1] - x[i]);
+    };
+    const double sd = std::sqrt(ss / (n - 1));
+    double scale = std::min(sd, (quantile(0.75) - quantile(0.25)) / 1.34);
+    if (!scale) scale = sd ? sd : std::abs(x.front());
+    const double bw = 0.9 * (scale ? scale : 1.0) * std::pow(n, -0.2);
+    // R 4.3.3 density.default: linear binning on the padded grid, then
+    // convolution (the pre-4.4 kernel coordinates) and linear interpolation.
+    const double lo = x.front() - 7 * bw;
+    const double span = x.back() + 7 * bw - lo;
+    const double step = span / (grid_size - 1);
+    grid[0] = x.front() - 3 * bw;
+    grid[1] = (x.back() + 3 * bw - grid[0]) / (grid_size - 1);
+    if (!(step > 0 && grid[1] > 0 && std::isfinite(span))) return false;
+    double bins[grid_size]{}, kernel[grid_size], smooth[grid_size]{};
+    for (double v : x) {
+        const double t = (v - lo) / step;
+        if (!(t >= 0 && t <= grid_size - 1)) return false;
+        const auto i = std::min(grid_size - 2, static_cast<std::size_t>(t));
+        const double w = t - static_cast<double>(i);
+        bins[i] += (1 - w) / n;
+        bins[i + 1] += w / n;
+    }
+    for (std::size_t i = 0; i < grid_size; ++i) {
+        const double z = static_cast<double>(i) * 2 * span / (2 * grid_size - 1) / bw;
+        kernel[i] = std::exp(-0.5 * z * z) / (2.5066282746310005 * bw);
+    }
+    for (std::size_t j = 0; j < grid_size; ++j) {
+        if (bins[j] == 0) continue;
+        for (std::size_t i = 0; i < grid_size; ++i)
+            smooth[i] += bins[j] * kernel[i < j ? j - i : i - j];
+    }
+    for (std::size_t j = 0; j < grid_size; ++j) {
+        const double t = (grid[0] + static_cast<double>(j) * grid[1] - lo) / step;
+        if (!(t >= 0 && t <= grid_size - 1)) return false;
+        const auto i = std::min(grid_size - 2, static_cast<std::size_t>(t));
+        grid[j + 2] = smooth[i] + (t - static_cast<double>(i)) * (smooth[i + 1] - smooth[i]);
+    }
+    return true;
+}
+
 class IndicatorClassifier final : public ClassScoreModel {
+    std::uint64_t state_capabilities() const noexcept override {
+        // Only kernel Bayes adds new data to the 2.32 score model.
+        return density_.empty() ? capabilities() & ~N4M_CAP_PREDICT_PROBA : capabilities();
+    }
+
   public:
-    explicit IndicatorClassifier(bool orthogonal) : orthogonal_(orthogonal) {}
+    explicit IndicatorClassifier(bool orthogonal) : ClassScoreModel(true), orthogonal_(orthogonal) {}
 
     const n4m_method_result_t* fit_result() const noexcept override { return used_.get(); }
 
@@ -578,7 +654,62 @@ class IndicatorClassifier final : public ClassScoreModel {
         if (st != N4M_OK) return st;
         model_.reset(model);
         used_ = components_result(*model_);
+        density_.clear();
+        if (params.get_int("probability") == 0) return N4M_OK;
+        std::vector<double> raw_scores, unused;
+        st = ClassScoreModel::scores(ctx, *in.X, raw_scores, unused);
+        if (st != N4M_OK) return st;
+        const auto width = static_cast<std::size_t>(c);
+        density_.resize(width + width * (width - 1) * grid_stride);
+        for (std::size_t k = 0; k < width; ++k) {
+            for (std::size_t j = 0; j + 1 < width; ++j) {
+                std::vector<double> values;
+                for (std::size_t i = 0; i < labels.size(); ++i)
+                    if (static_cast<std::size_t>(labels[i]) == k)
+                        values.push_back(raw_scores[i * width + j]);
+                if (!fit_density(values, density_.data() + width + (k * (width - 1) + j) * grid_stride)) {
+                    set_error(ctx, "Bayes probabilities need at least two finite scores per class and a usable bandwidth");
+                    return N4M_ERR_INVALID_ARGUMENT;
+                }
+                density_[k] = std::log(static_cast<double>(values.size()) / static_cast<double>(n));
+            }
+        }
         return N4M_OK;
+    }
+
+    n4m_status_t scores(n4m_context_t* ctx, const n4m_matrix_view_t& X,
+                        std::vector<double>& decision, std::vector<double>& proba) const override {
+        auto st = ClassScoreModel::scores(ctx, X, decision, proba);
+        if (st != N4M_OK) return st;
+        const auto c = static_cast<std::size_t>(n_classes());
+        if (density_.empty()) {
+            proba = softmax(decision, c);
+            return N4M_OK;
+        }
+        std::vector<double> logits(decision.size());
+        for (std::size_t i = 0; i < logits.size(); i += c) {
+            for (std::size_t k = 0; k < c; ++k) {
+                double v = density_[k];
+                for (std::size_t j = 0; j + 1 < c; ++j) {
+                    const auto* grid = density_.data() + c + (k * (c - 1) + j) * grid_stride;
+                    const double pos = (decision[i + j] - grid[0]) / grid[1];
+                    if (std::isnan(pos)) return N4M_ERR_NUMERICAL_FAILURE;
+                    const auto index = static_cast<std::size_t>(std::ceil(std::clamp(pos, 0.0, 511.0) - 0.5));
+                    const double d = grid[2 + index];
+                    v += std::log(d == 0 ? 0.001 : d);
+                }
+                logits[i + k] = v;
+            }
+        }
+        proba = softmax(logits, c);
+        return N4M_OK;
+    }
+
+    n4m_status_t save_head(n4m_state_writer_t* w) const override {
+        const auto st = ClassScoreModel::save_head(w);
+        if (st == N4M_OK && !density_.empty())
+            n4m_state_write_f64_array(w, density_.data(), static_cast<std::int64_t>(density_.size()));
+        return st;
     }
 
     n4m_status_t check_params(n4m_context_t* ctx, const Params& params) const override {
@@ -594,10 +725,29 @@ class IndicatorClassifier final : public ClassScoreModel {
     n4m_status_t load_head(n4m_context_t* ctx, const Params& params,
                            n4m_state_reader_t* r) override {
         used_.reset();
-        return ClassScoreModel::load_head(ctx, params, r);
+        auto st = ClassScoreModel::load_head(ctx, params, r);
+        density_.clear();
+        if (st != N4M_OK || params.get_int("probability") == 0) return st;
+        const std::int64_t c = n_classes();
+        const auto size = c + c * (c - 1) * static_cast<std::int64_t>(grid_stride);
+        std::int64_t actual = 0;
+        if (!n4m_state_peek_array_length(r, size, &actual) || actual != size ||
+            static_cast<std::uint64_t>(size) > r->remaining() / sizeof(double))
+            return N4M_ERR_CORRUPT_BUFFER;
+        density_.resize(static_cast<std::size_t>(size));
+        if (!n4m_state_read_f64_array(r, density_.data(), size)) return N4M_ERR_CORRUPT_BUFFER;
+        for (std::size_t i = 0; i < density_.size(); ++i) {
+            if (!std::isfinite(density_[i])) return N4M_ERR_CORRUPT_BUFFER;
+            if (i < static_cast<std::size_t>(c)) continue;
+            const auto part = (i - static_cast<std::size_t>(c)) % grid_stride;
+            if ((part == 1 && density_[i] <= 0) || (part > 1 && density_[i] < 0))
+                return N4M_ERR_CORRUPT_BUFFER;
+        }
+        return N4M_OK;
     }
 
   private:
+    std::vector<double> density_;
     bool orthogonal_;
     std::unique_ptr<n4m_method_result_t> used_;
 };

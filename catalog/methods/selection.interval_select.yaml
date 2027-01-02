@@ -129,6 +129,10 @@ estimator:
       type: "enum"
       default: "union"
       choices: "[union, best]"
+    - name: "scale_x"
+      type: "bool"
+      default: false
+      elided: true
   presets:
     - id: "mdatools"
       reference: "mdatools 0.15.0 ipls forward"

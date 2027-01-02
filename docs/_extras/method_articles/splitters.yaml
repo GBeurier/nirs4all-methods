@@ -16,6 +16,7 @@ splitters.binned_strat_group_kfold:
     The first observed response in each group determines its bin. If responses differ within a group,
     reordering rows can change the folds. Large groups can unbalance fold sizes. The Python role accepts
     a one-dimensional response. Use a single response per row.
+    Python roles accept `split(X, y, groups)`. Supply one response and a group per row. Aggregation requires an unambiguous response.
   principle: >-
     Bin continuous y by equal widths, stable ranks or one-dimensional k-means. Label each group using
     the bin of its first encountered sample; within each bin, optionally PCG64-shuffle groups. Traverse
@@ -52,6 +53,7 @@ splitters.kbins_stratified:
   when_to_use: >-
     Use a one-dimensional response for a random train/test split. Each occupied bin needs at least two
     rows. A single extreme value can leave a bin with just one row. Try quantiles or fewer bins.
+    Python roles accept `split(X, y, groups)`. Ignore groups. Supply a single response per row to avoid an ambiguous binning target.
   principle: >-
     Discretize y into `n_bins` using equal widths, quantiles or one-dimensional k-means. Allocate
     class-wise train/test counts with sklearn's approximate-mode rule, shuffle members and final outputs
@@ -73,6 +75,7 @@ splitters.kennard_stone:
   when_to_use: >-
     Use the split to spread calibration samples across predictor space. The test complement can
     underrepresent extreme spectra.
+    Python roles accept `split(X, y, groups)`. Ignore y and groups. Specify either n_train or test_size, never both.
   principle: >-
     Compute pairwise distances in X, initialize the training set with the globally farthest pair,
     then repeatedly add the unselected sample maximizing its minimum distance to the selected set. For
@@ -83,15 +86,23 @@ splitters.kennard_stone:
     the unselected spectrum $i$ maximizing $\min_{j\in S}d(x_i,x_j)$ until the training set reaches its
     requested size.
   parameters:
-    pca_components: Project the split design onto this many centered principal components before computing distances. Zero keeps all original columns.
-    metric: Use Euclidean distance, absolute differences summed over predictors or one minus cosine similarity.
+    pca_components: Zero uses all dimensions. A positive integer fixes the centered PCA dimension. A fraction strictly between zero and one keeps the shortest prefix reaching that share of total variance.
+    metric: |-
+      Choose Euclidean, Manhattan, cosine, correlation (one minus Pearson correlation), Chebyshev
+      (largest absolute difference) or Mahalanobis. For Mahalanobis use Euclidean distance on PC
+      scores divided by their sample standard deviations, as in [prospectr](https://rdrr.io/cran/prospectr/man/kenStone.html).
+      For $n$ rows and $p$ columns, discard eigenvalues at or below machine precision times
+      $\max(n,p)$ times the largest eigenvalue.
+      This uses a pseudoinverse for singular data. With $n-1$ components, as when $p \ge n$, all rows are
+      equally distant, so the method asks for a smaller `pca_components`. Correlation is refused on PC
+      scores, where it would depend on their arbitrary signs.
     n_train: >-
       Explicit number of calibration rows. Supply this or an explicit test fraction. The default test
       fraction is 0.25.
     test_size: Fraction of observations assigned to the test set when the training count is unspecified.
   reference_notes: >-
     Distances are Euclidean on the original columns by default. Use `metric` to change the distance or
-    `pca_components` to project X first. Call `split(X)` without y. The remaining test rows may
+    `pca_components` to project X first. Python ignores unused y and groups in `split(X, y, groups)`. The remaining test rows may
     underrepresent extreme spectra.
 
 splitters.kmeans:
@@ -99,6 +110,7 @@ splitters.kmeans:
   when_to_use: >-
     Use to cover the predictor cloud without consulting labels. Distances depend on spectral preprocessing
     and scaling. The selected calibration subset is sensitive to centroid initialization.
+    Python roles accept `split(X, y, groups)`. Ignore y and groups.
   principle: >-
     Set k to the requested training count, initialize k centroids with seeded k-means++, and run Lloyd
     iterations up to `max_iter`. Select the nearest observed sample to each centroid, deduplicate those
@@ -125,6 +137,7 @@ splitters.split_splitter:
   when_to_use: >-
     Use when calibration and test subsets should approximate the same predictor distribution. The test
     twin needs at least two samples and at most half the observations rounded up.
+    Python roles accept `split(X, y, groups)`. Ignore y and groups.
   principle: >-
     Drop constant columns and z-score the rest. Set the test count to `ceil(test_size * n)` and choose
     a seeded start. Repeatedly take the nearest active samples to the current point, place the closest
@@ -150,6 +163,7 @@ splitters.spxy:
     The split uses all responses, so reserve a separate blind test set. `n4m.roles.SPXY` accepts a
     vector or a matrix. For one response, `n4m.model_selection.splitters.SPXY` requires shape
     `(n_samples, 1)`.
+    Python roles accept `split(X, y, groups)`. Ignore groups. A response vector or matrix aligned with X is required.
   principle: >-
     Compute pairwise distances in X using `metric` (Euclidean by default) after any requested PCA. Use
     Euclidean distances in Y. Divide each distance matrix by its own positive maximum and add the
@@ -160,8 +174,16 @@ splitters.spxy:
     by its own maximum when positive and sum them. Select calibration observations by maximin distance
     in the combined matrix.
   parameters:
-    pca_components: Project the split design onto this many centered principal components before computing distances. Zero keeps all original columns.
-    metric: Use Euclidean distance, absolute differences summed over predictors or one minus cosine similarity.
+    pca_components: Zero uses all dimensions. A positive integer fixes the centered PCA dimension. A fraction strictly between zero and one keeps the shortest prefix reaching that share of total variance.
+    metric: |-
+      Choose Euclidean, Manhattan, cosine, correlation (one minus Pearson correlation), Chebyshev
+      (largest absolute difference) or Mahalanobis. For Mahalanobis use Euclidean distance on PC
+      scores divided by their sample standard deviations, as in [prospectr](https://rdrr.io/cran/prospectr/man/kenStone.html).
+      For $n$ rows and $p$ columns, discard eigenvalues at or below machine precision times
+      $\max(n,p)$ times the largest eigenvalue.
+      This uses a pseudoinverse for singular data. With $n-1$ components, as when $p \ge n$, all rows are
+      equally distant, so the method asks for a smaller `pca_components`. Correlation is refused on PC
+      scores, where it would depend on their arbitrary signs.
     test_size: Fraction of observations assigned to the held-out partition.
 
 splitters.spxy_fold:
@@ -170,6 +192,7 @@ splitters.spxy_fold:
   when_to_use: >-
     Use alternating folds to spread spectral diversity across partitions. Keep supervised fold design
     within the training data.
+    Python roles accept `split(X, y, groups)`. Ignore groups. Joint metrics require y. Set x_only=True to ignore y. Use a single distance rule, since y_metric=None is ambiguous and a Hamming request conflicts with X alone.
   principle: >-
     Use the selected X distance alone, add normalized Euclidean Y distance, or combine X with
     binary Hamming distance on Y. A pair of multicolumn response rows has distance one if any coordinate
@@ -178,10 +201,18 @@ splitters.spxy_fold:
     Where both signals are used, add $D_X/\max D_X$ and $D_Y/\max D_Y$ over the pairwise distance matrices,
     with a zero contribution for a constant distance matrix.
   parameters:
-    pca_components: Project the split design onto this many centered principal components before computing distances. Zero keeps all original columns.
-    metric: Use Euclidean distance, absolute differences summed over predictors or one minus cosine similarity.
+    pca_components: Zero uses all dimensions. A positive integer fixes the centered PCA dimension. A fraction strictly between zero and one keeps the shortest prefix reaching that share of total variance.
+    metric: |-
+      Choose Euclidean, Manhattan, cosine, correlation (one minus Pearson correlation), Chebyshev
+      (largest absolute difference) or Mahalanobis. For Mahalanobis use Euclidean distance on PC
+      scores divided by their sample standard deviations, as in [prospectr](https://rdrr.io/cran/prospectr/man/kenStone.html).
+      For $n$ rows and $p$ columns, discard eigenvalues at or below machine precision times
+      $\max(n,p)$ times the largest eigenvalue.
+      This uses a pseudoinverse for singular data. With $n-1$ components, as when $p \ge n$, all rows are
+      equally distant, so the method asks for a smaller `pca_components`. Correlation is refused on PC
+      scores, where it would depend on their arbitrary signs.
     y_metric: >-
-      Determines whether response distances contribute to fold construction and how they are measured.
+      Select Euclidean or Hamming response distances. In Python use `x_only=True` to ignore y. An ambiguous `y_metric=None` or conflicting Hamming request fails.
     n_splits: Number of validation folds to construct.
   interface_notes: >-
     The Python role accepts `x_only`, `euclidean` or `hamming` for `y_metric`. With `x_only` the folds
@@ -194,6 +225,7 @@ splitters.spxy_g_fold:
     Preventing replicates, batches, subjects, or lots from crossing train/test folds while spreading representatives.
 
     A mean or median representative can hide within-group heterogeneity; fold sample counts may be unbalanced.
+    Python roles accept `split(X, y, groups)`. Groups remain required. Joint metrics require y. Use x_only=True to ignore y. A null metric or a conflicting Hamming request fails.
   principle: >-
     Compute a representative of each group by taking the mean or median of each X coordinate
     and, when responses are used, each Y coordinate. Calculate distances between these
@@ -204,10 +236,18 @@ splitters.spxy_g_fold:
     before summing the X and Y contributions. Group membership constrains the allocation.
   parameters:
     test_size: A positive fraction requests one holdout of that fraction of groups rounded up. Zero generates all folds.
-    pca_components: Project the split design onto this many centered principal components before computing distances. Zero keeps all original columns.
-    metric: Use Euclidean distance, absolute differences summed over predictors or one minus cosine similarity.
+    pca_components: Zero uses all dimensions. A positive integer fixes the centered PCA dimension. A fraction strictly between zero and one keeps the shortest prefix reaching that share of total variance.
+    metric: |-
+      Choose Euclidean, Manhattan, cosine, correlation (one minus Pearson correlation), Chebyshev
+      (largest absolute difference) or Mahalanobis. For Mahalanobis use Euclidean distance on PC
+      scores divided by their sample standard deviations, as in [prospectr](https://rdrr.io/cran/prospectr/man/kenStone.html).
+      For $n$ rows and $p$ columns, discard eigenvalues at or below machine precision times
+      $\max(n,p)$ times the largest eigenvalue.
+      This uses a pseudoinverse for singular data. With $n-1$ components, as when $p \ge n$, all rows are
+      equally distant, so the method asks for a smaller `pca_components`. Correlation is refused on PC
+      scores, where it would depend on their arbitrary signs.
     y_metric: >-
-      Determines whether response distances contribute to fold construction and how they are measured.
+      Select Euclidean or Hamming response distances. In Python use `x_only=True` to ignore y. An ambiguous `y_metric=None` or conflicting Hamming request fails.
     aggregation: Coordinatewise mean or median for the group representatives used to compute distances.
     n_splits: Number of validation folds to construct.
   reference_notes: Only int64 group labels cross the C ABI.
@@ -220,6 +260,7 @@ splitters.systematic_circular:
   when_to_use: >-
     The Python role accepts a one-dimensional response. Use a single response per row. Reserve
     independent data for blind testing.
+    Python roles accept `split(X, y, groups)`. Ignore groups. Supply one response per row for the ordering.
   principle: >-
     Sort sample indices by y, draw a seeded circular offset, rotate that order, and choose `n_train` positions
     at approximately equal spacing $step=n/n_{train}$ using rounded $step\,i$. The remaining rotated positions

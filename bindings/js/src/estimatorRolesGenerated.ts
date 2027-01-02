@@ -1678,7 +1678,7 @@ NativeMethod.register("augmentation.environmental.moisture", Moisture);
 
 /** Parameters of Temperature; unset values take the native defaults. */
 export interface TemperatureParams {
-    /** Default 0. */
+    /** Default 5. */
     temperature_delta?: number;
     /** Default false. */
     use_temp_range?: boolean;
@@ -2047,11 +2047,11 @@ NativeMethod.register("augmentation.random.rotate_translate", RotateTranslate);
 
 /** Parameters of BatchEffect; unset values take the native defaults. */
 export interface BatchEffectParams {
-    /** Default 0. */
+    /** Default 0.02. */
     offset_std?: number;
-    /** Default 0. */
+    /** Default 0.01. */
     slope_std?: number;
-    /** Default 0. */
+    /** Default 0.03. */
     gain_std?: number;
     /** Default "sample". */
     variation_scope?: "sample" | "batch";
@@ -2085,13 +2085,13 @@ NativeMethod.register("augmentation.scattering.batch_effect", BatchEffect);
 export interface DeadBandParams {
     /** Default 1. */
     n_bands?: number;
-    /** Default 5. */
-    width_low?: number;
     /** Default 10. */
+    width_low?: number;
+    /** Default 30. */
     width_high?: number;
     /** Default 0.05. */
     noise_std?: number;
-    /** Default 0. */
+    /** Default 1. */
     probability?: number;
     /** Default "sample". */
     variation_scope?: "sample" | "batch";
@@ -3170,6 +3170,51 @@ export class LocalDensity extends NativeProcedure implements Procedure {
 }
 NativeMethod.register("diagnostics.local_density", LocalDensity);
 
+/** Parameters of ModelComparison; unset values take the native defaults. */
+export interface ModelComparisonParams {
+    /** Default "paired_t". */
+    test?: "paired_t" | "wilcoxon" | "corrected_t" | "mcnemar" | "friedman";
+    /** Default 0. */
+    test_train_ratio?: number;
+    /** Default "wilcox". */
+    zero_method?: "wilcox" | "pratt" | "zsplit";
+    /** Default "auto". */
+    method?: "auto" | "exact" | "asymptotic";
+    /** Default false. */
+    correction?: boolean;
+    /** Default "exact". */
+    mcnemar_method?: "exact" | "mid_p" | "corrected" | "uncorrected";
+    /** Default "none". */
+    posthoc?: "none" | "nemenyi" | "holm";
+    /** Default -1. */
+    control?: number;
+}
+
+/** Native `diagnostics.model_comparison` (generic). */
+export class ModelComparison extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.model_comparison";
+    readonly paramTypes = {
+        test: "enum",
+        test_train_ratio: "double",
+        zero_method: "enum",
+        method: "enum",
+        correction: "bool",
+        mcnemar_method: "enum",
+        posthoc: "enum",
+        control: "int",
+    } as const;
+
+    constructor(params: ModelComparisonParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.model_comparison", ModelComparison);
+
 /** Parameters of ModelSelection; unset values take the native defaults. */
 export interface ModelSelectionParams {
 }
@@ -4241,16 +4286,19 @@ export interface OPLSDAParams {
     scale_x?: boolean;
     /** Default true. */
     scale_y?: boolean;
+    /** Default "softmax". */
+    probability?: "softmax" | "bayes";
 }
 
 /** Native `models.classification.opls_da` (classifier). Required fit inputs: labels. */
-export class OPLSDA extends NativeEstimator implements Classifier {
+export class OPLSDA extends NativeEstimator implements ProbabilisticClassifier {
     readonly methodId = "models.classification.opls_da";
     readonly paramTypes = {
         n_components: "int",
         pls_components: "int",
         scale_x: "bool",
         scale_y: "bool",
+        probability: "enum",
     } as const;
     protected readonly labelTarget = true;
 
@@ -4270,6 +4318,10 @@ export class OPLSDA extends NativeEstimator implements Classifier {
     classes(): number[] {
         return this.classArray();
     }
+
+    predictProba(X: Matrix): Matrix {
+        return this.probaMatrix(X);
+    }
 }
 NativeMethod.register("models.classification.opls_da", OPLSDA);
 
@@ -4281,15 +4333,18 @@ export interface PLSDAParams {
     scale_x?: boolean;
     /** Default true. */
     scale_y?: boolean;
+    /** Default "softmax". */
+    probability?: "softmax" | "bayes";
 }
 
 /** Native `models.classification.pls_da` (classifier). Required fit inputs: labels. */
-export class PLSDA extends NativeEstimator implements Classifier {
+export class PLSDA extends NativeEstimator implements ProbabilisticClassifier {
     readonly methodId = "models.classification.pls_da";
     readonly paramTypes = {
         n_components: "int",
         scale_x: "bool",
         scale_y: "bool",
+        probability: "enum",
     } as const;
     protected readonly labelTarget = true;
 
@@ -4309,6 +4364,10 @@ export class PLSDA extends NativeEstimator implements Classifier {
     classes(): number[] {
         return this.classArray();
     }
+
+    predictProba(X: Matrix): Matrix {
+        return this.probaMatrix(X);
+    }
 }
 NativeMethod.register("models.classification.pls_da", PLSDA);
 
@@ -4323,7 +4382,7 @@ export interface PLSLDAParams {
 }
 
 /** Native `models.classification.pls_lda` (classifier). Required fit inputs: labels. */
-export class PLSLDA extends NativeEstimator implements Classifier {
+export class PLSLDA extends NativeEstimator implements ProbabilisticClassifier {
     readonly methodId = "models.classification.pls_lda";
     readonly paramTypes = {
         n_components: "int",
@@ -4347,6 +4406,10 @@ export class PLSLDA extends NativeEstimator implements Classifier {
 
     classes(): number[] {
         return this.classArray();
+    }
+
+    predictProba(X: Matrix): Matrix {
+        return this.probaMatrix(X);
     }
 }
 NativeMethod.register("models.classification.pls_lda", PLSLDA);
@@ -7073,9 +7136,9 @@ NativeMethod.register("preprocessing.resampling.axis_unit_conversion", AxisUnitC
 
 /** Parameters of CropTransformer; unset values take the native defaults. */
 export interface CropTransformerParams {
-    /** Required. */
+    /** Default 0. */
     start?: number;
-    /** Required. */
+    /** Default 2147483647. */
     end?: number;
 }
 
@@ -8365,7 +8428,7 @@ NativeMethod.register("preprocessing.wavelets.haar", Haar);
 /** Parameters of Wavelet; unset values take the native defaults. */
 export interface WaveletParams {
     /** Default "haar". */
-    family?: "haar" | "db4" | "sym4" | "coif1" | "db2";
+    family?: "haar" | "db4" | "sym4" | "coif1" | "db2" | "bior1.1" | "bior1.3" | "bior1.5" | "bior2.2" | "bior2.4" | "bior2.6" | "bior2.8" | "bior3.1" | "bior3.3" | "bior3.5" | "bior3.7" | "bior3.9" | "bior4.4" | "bior5.5" | "bior6.8" | "coif2" | "coif3" | "coif4" | "coif5" | "coif6" | "coif7" | "coif8" | "coif9" | "coif10" | "coif11" | "coif12" | "coif13" | "coif14" | "coif15" | "coif16" | "coif17" | "db1" | "db3" | "db5" | "db6" | "db7" | "db8" | "db9" | "db10" | "db11" | "db12" | "db13" | "db14" | "db15" | "db16" | "db17" | "db18" | "db19" | "db20" | "db21" | "db22" | "db23" | "db24" | "db25" | "db26" | "db27" | "db28" | "db29" | "db30" | "db31" | "db32" | "db33" | "db34" | "db35" | "db36" | "db37" | "db38" | "dmey" | "rbio1.1" | "rbio1.3" | "rbio1.5" | "rbio2.2" | "rbio2.4" | "rbio2.6" | "rbio2.8" | "rbio3.1" | "rbio3.3" | "rbio3.5" | "rbio3.7" | "rbio3.9" | "rbio4.4" | "rbio5.5" | "rbio6.8" | "sym2" | "sym3" | "sym5" | "sym6" | "sym7" | "sym8" | "sym9" | "sym10" | "sym11" | "sym12" | "sym13" | "sym14" | "sym15" | "sym16" | "sym17" | "sym18" | "sym19" | "sym20";
     /** Default "periodization". */
     mode?: "periodization" | "symmetric" | "zero" | "reflect";
 }
@@ -8392,7 +8455,7 @@ NativeMethod.register("preprocessing.wavelets.wavelet", Wavelet);
 /** Parameters of WaveletDenoise; unset values take the native defaults. */
 export interface WaveletDenoiseParams {
     /** Default "db4". */
-    family?: "haar" | "db4" | "sym4" | "coif1" | "db2";
+    family?: "haar" | "db4" | "sym4" | "coif1" | "db2" | "bior1.1" | "bior1.3" | "bior1.5" | "bior2.2" | "bior2.4" | "bior2.6" | "bior2.8" | "bior3.1" | "bior3.3" | "bior3.5" | "bior3.7" | "bior3.9" | "bior4.4" | "bior5.5" | "bior6.8" | "coif2" | "coif3" | "coif4" | "coif5" | "coif6" | "coif7" | "coif8" | "coif9" | "coif10" | "coif11" | "coif12" | "coif13" | "coif14" | "coif15" | "coif16" | "coif17" | "db1" | "db3" | "db5" | "db6" | "db7" | "db8" | "db9" | "db10" | "db11" | "db12" | "db13" | "db14" | "db15" | "db16" | "db17" | "db18" | "db19" | "db20" | "db21" | "db22" | "db23" | "db24" | "db25" | "db26" | "db27" | "db28" | "db29" | "db30" | "db31" | "db32" | "db33" | "db34" | "db35" | "db36" | "db37" | "db38" | "dmey" | "rbio1.1" | "rbio1.3" | "rbio1.5" | "rbio2.2" | "rbio2.4" | "rbio2.6" | "rbio2.8" | "rbio3.1" | "rbio3.3" | "rbio3.5" | "rbio3.7" | "rbio3.9" | "rbio4.4" | "rbio5.5" | "rbio6.8" | "sym2" | "sym3" | "sym5" | "sym6" | "sym7" | "sym8" | "sym9" | "sym10" | "sym11" | "sym12" | "sym13" | "sym14" | "sym15" | "sym16" | "sym17" | "sym18" | "sym19" | "sym20";
     /** Default "periodization". */
     mode?: "periodization" | "symmetric" | "zero" | "reflect";
     /** Default 3. */
@@ -8437,7 +8500,7 @@ NativeMethod.register("preprocessing.wavelets.wavelet_denoise", WaveletDenoise);
 /** Parameters of WaveletFeatures; unset values take the native defaults. */
 export interface WaveletFeaturesParams {
     /** Default "haar". */
-    family?: "haar" | "db4" | "sym4" | "coif1" | "db2";
+    family?: "haar" | "db4" | "sym4" | "coif1" | "db2" | "bior1.1" | "bior1.3" | "bior1.5" | "bior2.2" | "bior2.4" | "bior2.6" | "bior2.8" | "bior3.1" | "bior3.3" | "bior3.5" | "bior3.7" | "bior3.9" | "bior4.4" | "bior5.5" | "bior6.8" | "coif2" | "coif3" | "coif4" | "coif5" | "coif6" | "coif7" | "coif8" | "coif9" | "coif10" | "coif11" | "coif12" | "coif13" | "coif14" | "coif15" | "coif16" | "coif17" | "db1" | "db3" | "db5" | "db6" | "db7" | "db8" | "db9" | "db10" | "db11" | "db12" | "db13" | "db14" | "db15" | "db16" | "db17" | "db18" | "db19" | "db20" | "db21" | "db22" | "db23" | "db24" | "db25" | "db26" | "db27" | "db28" | "db29" | "db30" | "db31" | "db32" | "db33" | "db34" | "db35" | "db36" | "db37" | "db38" | "dmey" | "rbio1.1" | "rbio1.3" | "rbio1.5" | "rbio2.2" | "rbio2.4" | "rbio2.6" | "rbio2.8" | "rbio3.1" | "rbio3.3" | "rbio3.5" | "rbio3.7" | "rbio3.9" | "rbio4.4" | "rbio5.5" | "rbio6.8" | "sym2" | "sym3" | "sym5" | "sym6" | "sym7" | "sym8" | "sym9" | "sym10" | "sym11" | "sym12" | "sym13" | "sym14" | "sym15" | "sym16" | "sym17" | "sym18" | "sym19" | "sym20";
     /** Default "periodization". */
     mode?: "periodization" | "symmetric" | "zero" | "reflect";
     /** Default 3. */
@@ -8473,7 +8536,7 @@ NativeMethod.register("preprocessing.wavelets.wavelet_features", WaveletFeatures
 /** Parameters of WaveletPCA; unset values take the native defaults. */
 export interface WaveletPCAParams {
     /** Default "haar". */
-    family?: "haar" | "db4" | "sym4" | "coif1" | "db2";
+    family?: "haar" | "db4" | "sym4" | "coif1" | "db2" | "bior1.1" | "bior1.3" | "bior1.5" | "bior2.2" | "bior2.4" | "bior2.6" | "bior2.8" | "bior3.1" | "bior3.3" | "bior3.5" | "bior3.7" | "bior3.9" | "bior4.4" | "bior5.5" | "bior6.8" | "coif2" | "coif3" | "coif4" | "coif5" | "coif6" | "coif7" | "coif8" | "coif9" | "coif10" | "coif11" | "coif12" | "coif13" | "coif14" | "coif15" | "coif16" | "coif17" | "db1" | "db3" | "db5" | "db6" | "db7" | "db8" | "db9" | "db10" | "db11" | "db12" | "db13" | "db14" | "db15" | "db16" | "db17" | "db18" | "db19" | "db20" | "db21" | "db22" | "db23" | "db24" | "db25" | "db26" | "db27" | "db28" | "db29" | "db30" | "db31" | "db32" | "db33" | "db34" | "db35" | "db36" | "db37" | "db38" | "dmey" | "rbio1.1" | "rbio1.3" | "rbio1.5" | "rbio2.2" | "rbio2.4" | "rbio2.6" | "rbio2.8" | "rbio3.1" | "rbio3.3" | "rbio3.5" | "rbio3.7" | "rbio3.9" | "rbio4.4" | "rbio5.5" | "rbio6.8" | "sym2" | "sym3" | "sym5" | "sym6" | "sym7" | "sym8" | "sym9" | "sym10" | "sym11" | "sym12" | "sym13" | "sym14" | "sym15" | "sym16" | "sym17" | "sym18" | "sym19" | "sym20";
     /** Default "periodization". */
     mode?: "periodization" | "symmetric" | "zero" | "reflect";
     /** Default 2. */
@@ -8512,7 +8575,7 @@ NativeMethod.register("preprocessing.wavelets.wavelet_pca", WaveletPCA);
 /** Parameters of WaveletSVD; unset values take the native defaults. */
 export interface WaveletSVDParams {
     /** Default "haar". */
-    family?: "haar" | "db4" | "sym4" | "coif1" | "db2";
+    family?: "haar" | "db4" | "sym4" | "coif1" | "db2" | "bior1.1" | "bior1.3" | "bior1.5" | "bior2.2" | "bior2.4" | "bior2.6" | "bior2.8" | "bior3.1" | "bior3.3" | "bior3.5" | "bior3.7" | "bior3.9" | "bior4.4" | "bior5.5" | "bior6.8" | "coif2" | "coif3" | "coif4" | "coif5" | "coif6" | "coif7" | "coif8" | "coif9" | "coif10" | "coif11" | "coif12" | "coif13" | "coif14" | "coif15" | "coif16" | "coif17" | "db1" | "db3" | "db5" | "db6" | "db7" | "db8" | "db9" | "db10" | "db11" | "db12" | "db13" | "db14" | "db15" | "db16" | "db17" | "db18" | "db19" | "db20" | "db21" | "db22" | "db23" | "db24" | "db25" | "db26" | "db27" | "db28" | "db29" | "db30" | "db31" | "db32" | "db33" | "db34" | "db35" | "db36" | "db37" | "db38" | "dmey" | "rbio1.1" | "rbio1.3" | "rbio1.5" | "rbio2.2" | "rbio2.4" | "rbio2.6" | "rbio2.8" | "rbio3.1" | "rbio3.3" | "rbio3.5" | "rbio3.7" | "rbio3.9" | "rbio4.4" | "rbio5.5" | "rbio6.8" | "sym2" | "sym3" | "sym5" | "sym6" | "sym7" | "sym8" | "sym9" | "sym10" | "sym11" | "sym12" | "sym13" | "sym14" | "sym15" | "sym16" | "sym17" | "sym18" | "sym19" | "sym20";
     /** Default "periodization". */
     mode?: "periodization" | "symmetric" | "zero" | "reflect";
     /** Default 2. */
@@ -8567,6 +8630,8 @@ export interface BiPLSParams {
     scoring?: "rmse" | "r2";
     /** Default "union". */
     combination_method?: "union" | "best";
+    /** Default false. */
+    scale_x?: boolean;
     /** Default "none". */
     preset?: "none" | "mdatools";
 }
@@ -8585,6 +8650,7 @@ export class BiPLS extends NativeEstimator implements Selector {
         full_path: "bool",
         scoring: "enum",
         combination_method: "enum",
+        scale_x: "bool",
         preset: "enum",
     } as const;
 
@@ -9004,6 +9070,8 @@ export interface IntervalSelectParams {
     scoring?: "rmse" | "r2";
     /** Default "union". */
     combination_method?: "union" | "best";
+    /** Default false. */
+    scale_x?: boolean;
     /** Default "none". */
     preset?: "none" | "mdatools";
 }
@@ -9022,6 +9090,7 @@ export class IntervalSelect extends NativeEstimator implements Selector {
         full_path: "bool",
         scoring: "enum",
         combination_method: "enum",
+        scale_x: "bool",
         preset: "enum",
     } as const;
 
@@ -9488,6 +9557,8 @@ export interface SiPLSParams {
     combination_size?: number;
     /** Default 3. */
     cv?: number;
+    /** Default false. */
+    scale_x?: boolean;
 }
 
 /** Native `selection.sipls` (selector). */
@@ -9498,6 +9569,7 @@ export class SiPLS extends NativeEstimator implements Selector {
         interval_width: "int",
         combination_size: "int",
         cv: "int",
+        scale_x: "bool",
     } as const;
 
     constructor(params: SiPLSParams = {}) {
@@ -9757,7 +9829,7 @@ export interface UVEParams {
     /** Default 0. */
     cv?: number;
     /** Default "plan". */
-    resampling?: "plan" | "monte_carlo";
+    resampling?: "plan" | "monte_carlo" | "cai_li_shao_2008";
     /** Default 3. */
     n_runs?: number;
     /** Default 0.75. */
@@ -9768,8 +9840,10 @@ export interface UVEParams {
     small_support_fallback?: boolean;
     /** Default -1. */
     threshold_percentile?: number;
+    /** Default 0.2. */
+    assessment_fraction?: number;
     /** Default "none". */
-    preset?: "none" | "plsvarsel";
+    preset?: "none" | "plsvarsel" | "cai_li_shao_2008";
 }
 
 /** Native `selection.uve` (selector). */
@@ -9788,6 +9862,7 @@ export class UVE extends NativeEstimator implements Selector {
         stability_threshold: "double",
         small_support_fallback: "bool",
         threshold_percentile: "double",
+        assessment_fraction: "double",
         preset: "enum",
     } as const;
 
@@ -10100,7 +10175,7 @@ export interface KennardStoneParams {
     /** Optional: unset by default. */
     n_train?: number;
     /** Default "euclidean". */
-    metric?: "euclidean" | "manhattan" | "cosine";
+    metric?: "euclidean" | "manhattan" | "cosine" | "correlation" | "chebyshev" | "mahalanobis";
     /** Default 0. */
     pca_components?: number;
 }
@@ -10112,7 +10187,7 @@ export class KennardStone extends NativeProcedure implements Splitter {
         test_size: "double",
         n_train: "int",
         metric: "enum",
-        pca_components: "int",
+        pca_components: "double",
     } as const;
 
     constructor(params: KennardStoneParams = {}) {
@@ -10194,7 +10269,7 @@ export interface SPXYParams {
     /** Default 0.25. */
     test_size?: number;
     /** Default "euclidean". */
-    metric?: "euclidean" | "manhattan" | "cosine";
+    metric?: "euclidean" | "manhattan" | "cosine" | "correlation" | "chebyshev" | "mahalanobis";
     /** Default 0. */
     pca_components?: number;
 }
@@ -10205,7 +10280,7 @@ export class SPXY extends NativeProcedure implements Splitter {
     readonly paramTypes = {
         test_size: "double",
         metric: "enum",
-        pca_components: "int",
+        pca_components: "double",
     } as const;
 
     constructor(params: SPXYParams = {}) {
@@ -10226,19 +10301,19 @@ export interface SPXYFoldParams {
     /** Default "euclidean". */
     y_metric?: "x_only" | "euclidean" | "hamming";
     /** Default "euclidean". */
-    metric?: "euclidean" | "manhattan" | "cosine";
+    metric?: "euclidean" | "manhattan" | "cosine" | "correlation" | "chebyshev" | "mahalanobis";
     /** Default 0. */
     pca_components?: number;
 }
 
-/** Native `splitters.spxy_fold` (splitter). Required inputs: y. */
+/** Native `splitters.spxy_fold` (splitter). */
 export class SPXYFold extends NativeProcedure implements Splitter {
     readonly methodId = "splitters.spxy_fold";
     readonly paramTypes = {
         n_splits: "int",
         y_metric: "enum",
         metric: "enum",
-        pca_components: "int",
+        pca_components: "double",
     } as const;
 
     constructor(params: SPXYFoldParams = {}) {
@@ -10261,14 +10336,14 @@ export interface SPXYGroupFoldParams {
     /** Default "mean". */
     aggregation?: "mean" | "median";
     /** Default "euclidean". */
-    metric?: "euclidean" | "manhattan" | "cosine";
+    metric?: "euclidean" | "manhattan" | "cosine" | "correlation" | "chebyshev" | "mahalanobis";
     /** Default 0. */
     pca_components?: number;
     /** Default 0. */
     test_size?: number;
 }
 
-/** Native `splitters.spxy_g_fold` (splitter). Required inputs: y, groups. */
+/** Native `splitters.spxy_g_fold` (splitter). Required inputs: groups. */
 export class SPXYGroupFold extends NativeProcedure implements Splitter {
     readonly methodId = "splitters.spxy_g_fold";
     readonly paramTypes = {
@@ -10276,7 +10351,7 @@ export class SPXYGroupFold extends NativeProcedure implements Splitter {
         y_metric: "enum",
         aggregation: "enum",
         metric: "enum",
-        pca_components: "int",
+        pca_components: "double",
         test_size: "double",
     } as const;
 

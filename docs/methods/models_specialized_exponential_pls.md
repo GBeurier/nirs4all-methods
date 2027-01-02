@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.regression.online`** · _Fully-qualified_: `n4m.e
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`ExponentialPLS(*, n_components=2, forgetting_factor=1, scale_x=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5490).
+**Python (source-verified):** [`ExponentialPLS(*, n_components=2, forgetting_factor=1, scale_x=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5575).
 
 ```python
 from n4m.roles import ExponentialPLS
@@ -19,7 +19,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_exponential_pls(n_components = 2L, forgetting_factor = 1.0, scale_x = TRUE, scale_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1487).
+**R (source-verified):** [`n4m_exponential_pls(n_components = 2L, forgetting_factor = 1.0, scale_x = TRUE, scale_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1495).
 
 ```r
 library(n4m)
@@ -43,7 +43,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`ExponentialPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5890).
+**JavaScript / WASM (source-verified):** [`ExponentialPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5953).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

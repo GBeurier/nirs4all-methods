@@ -24,6 +24,12 @@ selection.bipls:
     previous value. Select the first minimum on the removal path.
   quantitative: true
   parameters:
+    scale_x: >-
+      By default only center X. When enabled, learn the mean and sample standard deviation of each
+      column on the training rows of each fold and apply them to its validation rows.
+      Relearn them on the full calibration set for the selected columns and reuse them at transform.
+      Constant columns use divisor one. [Nørgaard et al. (2000)](https://doi.org/10.1366/0003702001949500)
+      examined both treatments.
     combination_method: Retain the selected union or the most predictive individual member under the same inner validation plan.
     scoring: Rank candidates by pooled RMSE or mean held-out R-squared across responses and folds. The component rule is applied within each candidate.
     preset: "mdatools removes intervals stepwise with SIMPLS validation."
@@ -92,7 +98,9 @@ selection.cars:
     coefficients after the chosen pretreatment. With autoscaling these are coefficients in standard
     deviation units. Apply an exponentially decreasing cutoff, then draw p indices with replacement in
     proportion to the surviving magnitudes. Their distinct values form the next subset. Return the first
-    subset with minimum RMSECV over the rounds.
+    subset with minimum RMSECV over the rounds. Following [Li et al. (2009), Fig. 3](https://pubmed.ncbi.nlm.nih.gov/19616692/),
+    score the newly drawn set each time, including the final draw. In contrast, `libpls_1_95`
+    scores each incoming set, starts its decay one step ahead and omits the last draw from scoring.
   mathematics: >-
     For $N$ Monte Carlo rounds and $p$ initial wavelengths, index rounds $i=0,\ldots,N-1$. The exponential
     schedule targets $p(2/p)^{i/(N-1)}$ wavelengths before integer rounding. In each round, fit up to
@@ -105,7 +113,7 @@ selection.cars:
     several Monte Carlo subsets scored by pooled RMSECV.
   quantitative: true
   parameters:
-    n_variables_ratio_end: Final fraction retained before adaptive sampling. Zero keeps the published libPLS schedule with unit start.
+    n_variables_ratio_end: Final fraction retained before adaptive sampling. Zero uses the paper endpoints 1 and 2/p in the default chain.
     n_variables_ratio_start: Initial fraction for a geometric schedule. Set the end fraction to request both endpoints.
     preset: >-
       The libpls_1_95 preset ranks coefficients in the original units of X even after autoscaling. The
@@ -305,6 +313,12 @@ selection.interval_select:
     The full-spectrum model is scored as a diagnostic.
   quantitative: true
   parameters:
+    scale_x: >-
+      By default only center X. When enabled, learn the mean and sample standard deviation of each
+      column on the training rows of each fold and apply them to its validation rows.
+      Relearn them on the full calibration set for the selected columns and reuse them at transform.
+      Constant columns use divisor one. [Nørgaard et al. (2000)](https://doi.org/10.1366/0003702001949500)
+      examined both treatments.
     combination_method: Retain the selected union or the most predictive individual member under the same inner validation plan.
     scoring: Rank candidates by pooled RMSE or mean held-out R-squared across responses and folds. The component rule is applied within each candidate.
     preset: "mdatools adds intervals stepwise with SIMPLS validation."
@@ -572,6 +586,8 @@ selection.scars:
 
     The paper leaves choices about scheduling and defaults open. The lowest observed RMSECV over the search can be optimistic.
   principle: >-
+    The stability path already scores the newly sampled subset including the last one.
+    See [Zheng et al. (2012)](https://www.sciencedirect.com/science/article/pii/S0169743912000032).
     Each of the `n_loops` loops (N) fits PLS on `n_monte_carlo` random subsets of floor(n · `sample_ratio`)
     rows. The stability of variable j is |mean(b_j)| / sd(b_j) over these fits. Enforced selection keeps
     the K = round(p r_i) most stable variables, with r_i = a e^(−k i) for i = 1..N, a = (p/2)^(1/(N−1))
@@ -645,6 +661,12 @@ selection.sipls:
     for component counts or folds.
   quantitative: true
   parameters:
+    scale_x: >-
+      By default only center X. When enabled, learn the mean and sample standard deviation of each
+      column on the training rows of each fold and apply them to its validation rows.
+      Relearn them on the full calibration set for the selected columns and reuse them at transform.
+      Constant columns use divisor one. [Nørgaard et al. (2000)](https://doi.org/10.1366/0003702001949500)
+      examined both treatments.
     n_components: Number of latent components extracted (k).
     interval_width: Width (in variables) of each contiguous spectral interval.
     combination_size: Number of intervals combined into the synergistic siPLS subset.
@@ -867,6 +889,11 @@ selection.uve:
     $\lfloor n\,\mathrm{ratio}\rfloor$ rows, selecting the
     component count by leave-one-out PRESS within each subset. It requires a single response and
     generates its own subsets.
+    The [Cai, Li and Shao (2008)](https://doi.org/10.1016/j.chemolab.2007.10.001) option reserves
+    assessment rows before sampling and fits PLS without artificial columns. Rank real columns by
+    $|\bar b|/s$ on repeated calibration subsamples. Fit ranked prefixes on all calibration rows
+    starting at the larger of the component count and the requested minimum. Keep the first minimum
+    assessment RMSE. These assessment rows were used for selection and cannot estimate final performance.
   mathematics: >-
     In `plan`, each variable's stability is the maximum across responses of
     $|\bar b|/\max(s,\epsilon|\bar b|)$, where $s$ is the sample standard deviation of the coefficient
@@ -882,12 +909,13 @@ selection.uve:
   quantitative: true
   parameters:
     threshold_percentile: Percentile of absolute noise stability in Monte Carlo resampling. Negative one disables the override. Mutually exclusive with a fixed stability threshold.
-    preset: "plsvarsel chooses Monte Carlo subsets, unit-amplitude noise and the small-support replacement when completion is enabled."
+    assessment_fraction: Share of rows reserved for prefix selection, rounded up (default 0.2).
+    preset: "cai_li_shao_2008 uses 100 half-samples. plsvarsel chooses Monte Carlo subsets, unit-amplitude noise and the small-support replacement when completion is enabled."
     n_components: Number of latent components extracted (k). With `resampling=monte_carlo` it is the largest number tried by cross-validation.
     noise_features: Number of artificial predictors in `plan`. Zero uses one per wavelength, as `plsvarsel` always does.
-    noise_seed: Seed for the appended noise variables.
+    noise_seed: Seed for random sampling and any appended noise variables.
     min_features: Minimum retained wavelength count. Minus one uses the requested component count. Zero disables completion and the `plsvarsel` replacement.
-    resampling: Use the supplied validation plan or sample calibration subsets with an inner leave-one-out component search.
+    resampling: Choose plan, monte_carlo with an inner leave-one-out component search, or cai_li_shao_2008 with a reserved assessment set.
     small_support_fallback: Replace at most A+1 raw picks by the top A stability scores when completion is enabled.
     cv: Number of folds in `plan`, with zero selecting leave-one-out in the absence of supplied folds. `plsvarsel` requires zero.
     noise_scale: Strictly positive upper bound for uniform artificial noise. The plsvarsel preset uses one by default.

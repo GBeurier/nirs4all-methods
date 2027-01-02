@@ -76,7 +76,7 @@ Selected variables, RMSECV per round, final RMSECV and mean RMSECV per step.
 
 **C ABI:** [`n4m_feature_selection_vissa_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L303) · [`n4m_feature_selection_vissa_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L686). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`VISSA(*, n_components=10, n_folds=5, pretreatment='center', n_submodels=5000, ratio=0.05, seed=0, procedure='nested_shrinking_rounds', top_k=0, max_iter=100, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9184).
+**Python (source-verified):** [`VISSA(*, n_components=10, n_folds=5, pretreatment='center', n_submodels=5000, ratio=0.05, seed=0, procedure='nested_shrinking_rounds', top_k=0, max_iter=100, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9788).
 
 ```python
 from n4m.roles import VISSA
@@ -88,7 +88,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_vissa(n_components = 10L, n_folds = 5L, pretreatment = "center", n_submodels = 5000L, ratio = 0.05, seed = 0L, procedure = "nested_shrinking_rounds", top_k = 0L, max_iter = 100L, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2147).
+**R (source-verified):** [`n4m_vissa(n_components = 10L, n_folds = 5L, pretreatment = "center", n_submodels = 5000L, ratio = 0.05, seed = 0L, procedure = "nested_shrinking_rounds", top_k = 0L, max_iter = 100L, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2155).
 
 ```r
 library(n4m)
@@ -112,7 +112,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`VISSA.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L9929).
+**JavaScript / WASM (source-verified):** [`VISSA.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10004).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

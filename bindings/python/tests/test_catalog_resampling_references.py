@@ -20,7 +20,7 @@ def test_crop_numpy(shape, start, end, record_property):
     rows, cols = shape
     full = (np.arange(rows * 2 * cols, dtype=np.float64).reshape(rows, 2 * cols) - 7) ** 3
     x = full[:, ::2]
-    expected = x[:, start:None if end == -1 else end]
+    expected = x[:, start:end]
     actual = roles.CropTransformer(start=start, end=end).fit(x).transform(x)
     record_reference(
         record_property,

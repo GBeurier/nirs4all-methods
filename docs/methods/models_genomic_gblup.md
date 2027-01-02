@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.regression.genomic`** · _Fully-qualified_: `n4m.
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`GBLUP(*, relationship='additive', by_segment=False, method='exact', n_probes=32, solver_tol=1e-08, max_iter=500, random_state=375, memory_limit=0, reml=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4263).
+**Python (source-verified):** [`GBLUP(*, relationship='additive', by_segment=False, method='exact', n_probes=32, solver_tol=1e-08, max_iter=500, random_state=375, memory_limit=0, reml=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4348).
 
 ```python
 from n4m.roles import GBLUP
@@ -18,7 +18,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_gblup(relationship = "additive", by_segment = FALSE, method = "exact", n_probes = 32L, solver_tol = 1e-08, max_iter = 500L, random_state = 375L, memory_limit = 0L, reml = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1277).
+**R (source-verified):** [`n4m_gblup(relationship = "additive", by_segment = FALSE, method = "exact", n_probes = 32L, solver_tol = 1e-08, max_iter = 500L, random_state = 375L, memory_limit = 0L, reml = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1285).
 
 ```r
 library(n4m)
@@ -42,7 +42,7 @@ model.close();
 
 Supply marker doses from 0 to 2, with the same markers in the same order for new samples. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`GBLUP.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4595).
+**JavaScript / WASM (source-verified):** [`GBLUP.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4658).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

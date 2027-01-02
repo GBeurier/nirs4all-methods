@@ -138,6 +138,11 @@ _DATA = {
         "observed",
         "Align held-out predictions with measured values in sample order.",
     ),
+    "diagnostics.model_comparison": (
+        "scores",
+        "",
+        "scores holds one row per independent unit and two columns of paired scores.",
+    ),
     "diagnostics.paired_bootstrap": (
         "scores",
         "",

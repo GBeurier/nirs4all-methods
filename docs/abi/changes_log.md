@@ -2,6 +2,11 @@
 
 ## 2027-01-02 — ABI 2.33.0 (unreleased)
 
+Discrete wavelet IDs 5 through 105 extend the family enumeration. IDs 0 through 4,
+the function signatures and exported symbols are unchanged. Splitter roles with
+fractional PCA use a double for `pca_components`. The role crop bounds now follow
+Python slicing. The direct C crop API keeps the previous end sentinel.
+
 The estimator API adds STRING parameters with `n4m_params_set_string`,
 `n4m_params_get_string` and `n4m_method_param_default_string`. The size-tagged
 fit record gains an optional tail for labelled inputs. The fourth symbol,

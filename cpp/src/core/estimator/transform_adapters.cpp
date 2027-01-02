@@ -20,6 +20,7 @@
 #include "core/estimator/axis_result.hpp"
 #include "core/estimator/generated_factories.hpp"
 #include "core/preprocessing/resampling/resample_transformer.h"
+#include "core/preprocessing/resampling/crop.h"
 #include "core/estimator/spec.hpp"
 #include "core/estimator/state_io.hpp"
 #include "core/preprocessing/baselines/airpls.h"
@@ -572,17 +573,21 @@ std::unique_ptr<Adapter> make_tr_gaussian(const MethodSpec&) {
 // ---- resampling ------------------------------------------------------------
 
 std::unique_ptr<Adapter> make_tr_crop(const MethodSpec&) {
-    return with_traits(stateless<n4m_pp_crop_handle_t>(
+    return with_traits(stateless<n4m_pp_crop_state_t>(
         {[](auto** h, const Params& p) {
-             return n4m_transform_crop_create(h, p.get_int("start"), p.get_int("end"));
+             *h = n4m_pp_crop_state_new(p.get_int("start"), p.get_int("end"));
+             return *h ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
          },
-         n4m_transform_crop_transform, n4m_transform_crop_destroy,
-         [](const n4m_pp_crop_handle_t* h, std::int64_t in, std::int64_t* out) {
-             *out = n4m_transform_crop_output_cols(h, in);
-             return N4M_OK;
+         [](const n4m_pp_crop_state_t* h, n4m_matrix_view_t x, n4m_matrix_view_t out) {
+             return n4m_pp_crop_apply(h, static_cast<const double*>(x.data), x.rows, x.cols,
+                                      out.cols, static_cast<double*>(out.data));
+         }, n4m_pp_crop_state_free,
+         [](const n4m_pp_crop_state_t* h, std::int64_t in, std::int64_t* out) {
+             *out = n4m_pp_crop_output_cols_helper(h, in);
+             return *out > 0 ? N4M_OK : N4M_ERR_INVALID_ARGUMENT;
          }, false, nullptr, nullptr, nullptr,
-         [](const Params& p, std::int64_t, std::vector<double>& pos) {
-             const double first = static_cast<double>(p.get_int("start"));
+         [](const Params& p, std::int64_t width, std::vector<double>& pos) {
+             const double first = static_cast<double>(n4m_pp_crop_bound(p.get_int("start"), width));
              for (std::size_t j = 0; j < pos.size(); ++j) pos[j] = first + static_cast<double>(j);
          }}), kAffine);
 }

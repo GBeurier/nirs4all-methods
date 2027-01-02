@@ -12,8 +12,8 @@ Kennard-Stone train/test split.
 |---|---|---|---|
 | `test_size` | `double` (optional) | `0.25` | Fraction of observations assigned to the test set when the training count is unspecified. Minimum `0.0`. Maximum `1.0`. |
 | `n_train` | `int` (optional) | `0` | Explicit number of calibration rows. Supply this or an explicit test fraction. The default test fraction is 0.25. Minimum `0`. |
-| `metric` | `enum` | `"euclidean"` | Use Euclidean distance, absolute differences summed over predictors or one minus cosine similarity. Values are `euclidean`, `manhattan`, `cosine`. |
-| `pca_components` | `int` | `0` | Project the split design onto this many centered principal components before computing distances. Zero keeps all original columns. Minimum `0`. |
+| `metric` | `enum` | `"euclidean"` | Choose Euclidean, Manhattan, cosine, correlation (one minus Pearson correlation), Chebyshev (largest absolute difference) or Mahalanobis. For Mahalanobis use Euclidean distance on PC scores divided by their sample standard deviations, as in [prospectr](https://rdrr.io/cran/prospectr/man/kenStone.html). For $n$ rows and $p$ columns, discard eigenvalues at or below machine precision times $\max(n,p)$ times the largest eigenvalue. This uses a pseudoinverse for singular data. With $n-1$ components, as when $p \ge n$, all rows are equally distant, so the method asks for a smaller `pca_components`. Correlation is refused on PC scores, where it would depend on their arbitrary signs. Values are `euclidean`, `manhattan`, `cosine`, `correlation`, `chebyshev`, `mahalanobis`. |
+| `pca_components` | `double` | `0` | Zero uses all dimensions. A positive integer fixes the centered PCA dimension. A fraction strictly between zero and one keeps the shortest prefix reaching that share of total variance. Minimum `0`. |
 
 A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the default of this table.
 
@@ -21,7 +21,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI:** [`n4m_model_selection_kennard_stone_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L77) · [`n4m_model_selection_kennard_stone_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L79) · [`n4m_model_selection_kennard_stone_split`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L80). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`KennardStone(*, test_size=None, n_train=None, metric='euclidean', pca_components=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9356).
+**Python (source-verified):** [`KennardStone(*, test_size=None, n_train=None, metric='euclidean', pca_components=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9960).
 
 ```python
 from n4m.roles import KennardStone
@@ -31,7 +31,7 @@ folds = list(KennardStone().split(X))
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_kennard_stone(test_size = NULL, n_train = NULL, metric = "euclidean", pca_components = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2177).
+**R (source-verified):** [`n4m_kennard_stone(test_size = NULL, n_train = NULL, metric = "euclidean", pca_components = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2185).
 
 ```r
 library(n4m)
@@ -52,7 +52,7 @@ folds = result.folds;  % Add 1 to train and test indices before indexing X.
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`KennardStone.split(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10109).
+**JavaScript / WASM (source-verified):** [`KennardStone.split(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10184).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -94,7 +94,7 @@ Constructing a calibration set that covers X-space while reserving the complemen
 
 ### Limits and validation
 
-Distances are Euclidean on the original columns by default. Use `metric` to change the distance or `pca_components` to project X first. Call `split(X)` without y. The remaining test rows may underrepresent extreme spectra.
+Distances are Euclidean on the original columns by default. Use `metric` to change the distance or `pca_components` to project X first. The remaining test rows may underrepresent extreme spectra. In Python, `split(X, y, groups)` ignores `y` and `groups`, as in scikit-learn. Specify either n_train or test_size, never both.
 
 ### Implementation
 

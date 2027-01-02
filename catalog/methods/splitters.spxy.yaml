@@ -72,9 +72,9 @@ estimator:
     - name: "metric"
       type: "enum"
       default: "euclidean"
-      choices: "[euclidean, manhattan, cosine]"
+      choices: "[euclidean, manhattan, cosine, correlation, chebyshev, mahalanobis]"
     - name: "pca_components"
-      type: "int"
+      type: "double"
       default: 0
       min: 0
 fq_name: "n4m.model_selection.splitters.spxy"

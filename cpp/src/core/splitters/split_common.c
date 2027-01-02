@@ -143,7 +143,14 @@ n4m_status_t n4m_split_euclidean_dist_to_point(const double* X,
 static void x_distances(const n4m_split_distances_t* d, int64_t block, int64_t i,
                         double out[N4M_PACK]) {
     const double* x = d->X + i * d->x.cols;
-    if (d->metric == 1) {
+    if (d->metric == 4) {
+        const double* values = d->x.blocks + block * d->x.cols * N4M_PACK;
+        for (int l = 0; l < N4M_PACK; ++l) out[l] = 0.0;
+        for (int64_t c = 0; c < d->x.cols; ++c, values += N4M_PACK) {
+            for (int l = 0; l < N4M_PACK; ++l)
+                out[l] = fmax(out[l], fabs(values[l] - x[c]));
+        }
+    } else if (d->metric == 1) {
         n4m_block_absolute_distances(&d->x, block, x, out);
     } else if (d->metric == 0) {
         n4m_block_squared_distances(&d->x, block, x, out);
@@ -223,6 +230,29 @@ n4m_status_t n4m_split_distances_init(n4m_split_distances_t* d, const double* X,
     d->metric = metric;
     d->use_y = use_y;
     d->scale_x = d->scale_y = 1.0;
+    if (metric == 3) {
+        /* Correlation distance is cosine distance between centered rows.
+         * Center here, after constructing any group representatives. */
+        d->centered = (double*)malloc((size_t)rows * (size_t)cols_x * sizeof(double));
+        if (!d->centered) return N4M_ERR_OUT_OF_MEMORY;
+        for (int64_t i = 0; i < rows; ++i) {
+            const double* row = X + i * cols_x;
+            double mean = 0.0;
+            for (int64_t c = 0; c < cols_x; ++c) mean += row[c] - row[0];
+            mean /= (double)cols_x;
+            double norm = 0.0;
+            for (int64_t c = 0; c < cols_x; ++c) {
+                const double z = (row[c] - row[0]) - mean;
+                d->centered[i * cols_x + c] = z;
+                norm += z * z;
+            }
+            if (!(norm > 0.0)) {
+                n4m_split_distances_free(d);
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+        }
+        d->X = X = d->centered;
+    }
     n4m_status_t st = n4m_pack_rows(X, rows, cols_x, &d->x);
     if (st == N4M_OK && use_y != N4M_SPLIT_X_ONLY) st = n4m_pack_rows(Y, rows, cols_y, &d->y);
     d->norms = (double*)calloc((size_t)(rows + N4M_PACK), sizeof(double));
@@ -247,6 +277,8 @@ n4m_status_t n4m_split_distances_init(n4m_split_distances_t* d, const double* X,
 void n4m_split_distances_free(n4m_split_distances_t* d) {
     n4m_packed_rows_free(&d->x);
     n4m_packed_rows_free(&d->y);
+    free(d->centered);
+    d->centered = NULL;
     free(d->norms);
     d->norms = NULL;
 }

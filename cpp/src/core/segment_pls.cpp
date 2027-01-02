@@ -122,7 +122,7 @@ Fit sub_pls(Matrix X, Matrix Y, std::int64_t lv) {
 }  // namespace
 
 std::vector<double> pls_val_rmse(const Matrix& X, const Matrix& Y, std::int64_t lv,
-                                 const std::vector<std::vector<std::int64_t>>& segments) {
+                                 const std::vector<std::vector<std::int64_t>>& segments, bool scale_x) {
     const std::int64_t n = X.rows;
     const std::int64_t m = X.cols;
     const std::int64_t q = Y.cols;
@@ -163,11 +163,21 @@ std::vector<double> pls_val_rmse(const Matrix& X, const Matrix& Y, std::int64_t 
             sy[static_cast<std::size_t>(j)] = sd;
             for (std::int64_t i = 0; i < Ys.rows; ++i) Ys.at(i, j) = (Ys.at(i, j) - mean) / sd;
         }
-        const Fit fit = sub_pls(std::move(Xs), std::move(Ys), lv);
+
         Matrix Xp = selpls::select_rows(X, test);
         for (std::int64_t i = 0; i < Xp.rows; ++i) {
             for (std::int64_t j = 0; j < m; ++j) Xp.at(i, j) -= mx[static_cast<std::size_t>(j)];
         }
+        if (scale_x) {
+            for (std::int64_t j = 0; j < m; ++j) {
+                double ss = 0;
+                for (std::int64_t i = 0; i < Xs.rows; ++i) ss += Xs.at(i, j) * Xs.at(i, j);
+                const double sd = ss > 0 ? std::sqrt(ss / (nc - 1)) : 1.0;
+                for (std::int64_t i = 0; i < Xs.rows; ++i) Xs.at(i, j) /= sd;
+                for (std::int64_t i = 0; i < Xp.rows; ++i) Xp.at(i, j) /= sd;
+            }
+        }
+        const Fit fit = sub_pls(std::move(Xs), std::move(Ys), lv);
         Matrix acc(Xp.rows, q);
         for (std::int64_t i = 0; i < Xp.rows; ++i) {
             for (std::int64_t j = 0; j < q; ++j) pred[0].at(test[static_cast<std::size_t>(i)], j) = my[static_cast<std::size_t>(j)];

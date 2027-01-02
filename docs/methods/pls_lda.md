@@ -33,7 +33,7 @@ Barker, M. & Rayens, W. (2003). *Partial least squares for discrimination*. Jour
 
 Fit PLS to indicator-coded class labels, then estimate class score means and one pooled within-class covariance for linear discriminant classification.
 
-For score vector $t$, class mean $\mu_c$, prior $\pi_c$ and common covariance $\Sigma$, choose the class maximizing $t^\top\Sigma^{-1}\mu_c-\tfrac12\mu_c^\top\Sigma^{-1}\mu_c+\log\pi_c$.
+For score vector $t$, class mean $\mu_c$, prior $\pi_c$ and common covariance $\Sigma$, choose the class maximizing $t^\top\Sigma^{-1}\mu_c-\tfrac12\mu_c^\top\Sigma^{-1}\mu_c+\log\pi_c$. Exponentiate these discriminants and divide by their sum to get the pooled Gaussian posterior.
 
 ### Appropriate uses
 
@@ -64,7 +64,7 @@ Comparison with [rchemo::plslda 0.1-4](https://github.com/cran/rchemo/blob/0.1-4
 
 **C ABI:** [`n4m_estimators_pls_lda_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/classification.h#L68). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PLSLDA(*, n_components=2, solver='simpls', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4054).
+**Python (source-verified):** [`PLSLDA(*, n_components=2, solver='simpls', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4139).
 
 ```python
 from n4m.roles import PLSLDA
@@ -79,7 +79,7 @@ classes = model.predict(X_new)
 
 Use one sample per row. Give each calibration spectrum an integer class code. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_pls_lda(n_components = 2L, solver = "simpls", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1235).
+**R (source-verified):** [`n4m_pls_lda(n_components = 2L, solver = "simpls", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1243).
 
 ```r
 library(n4m)
@@ -103,7 +103,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Provide integer labels for each sample.
 
-**JavaScript / WASM (source-verified):** [`PLSLDA.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4326).
+**JavaScript / WASM (source-verified):** [`PLSLDA.fit(X_train, class_ids)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4385).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

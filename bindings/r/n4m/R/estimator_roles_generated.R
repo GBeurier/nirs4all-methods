@@ -80,6 +80,7 @@
   "diagnostics.holm_adjust" = c("generic"),
   "diagnostics.linear_sum_assignment" = c("generic"),
   "diagnostics.local_density" = c("generic"),
+  "diagnostics.model_comparison" = c("generic"),
   "diagnostics.model_selection" = c("generic"),
   "diagnostics.paired_bootstrap" = c("generic"),
   "diagnostics.pca_monitor" = c("generic"),
@@ -367,6 +368,7 @@
   "diagnostics.holm_adjust" = "n4m_holm_adjust",
   "diagnostics.linear_sum_assignment" = "n4m_linear_sum_assignment",
   "diagnostics.local_density" = "n4m_local_density",
+  "diagnostics.model_comparison" = "n4m_model_comparison",
   "diagnostics.model_selection" = "n4m_model_selection",
   "diagnostics.paired_bootstrap" = "n4m_paired_bootstrap",
   "diagnostics.pca_monitor" = "n4m_pca_monitor",
@@ -776,7 +778,7 @@ n4m_moisture <- function(water_activity_delta = 0.0, use_aw_range = FALSE, aw_lo
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_temperature <- function(temperature_delta = 0.0, use_temp_range = FALSE, temp_low = -5.0, temp_high = 5.0, enable_shift = TRUE, enable_intensity = TRUE, enable_broadening = TRUE, region_specific = TRUE, seed = NULL) {
+n4m_temperature <- function(temperature_delta = 5.0, use_temp_range = FALSE, temp_low = -5.0, temp_high = 5.0, enable_shift = TRUE, enable_intensity = TRUE, enable_broadening = TRUE, region_specific = TRUE, seed = NULL) {
   .n4m_estimator("augmentation.environmental.temperature", c("augmenter"), list(temperature_delta = temperature_delta, use_temp_range = use_temp_range, temp_low = temp_low, temp_high = temp_high, enable_shift = enable_shift, enable_intensity = enable_intensity, enable_broadening = enable_broadening, region_specific = region_specific, seed = seed))
 }
 
@@ -836,13 +838,13 @@ n4m_rotate_translate <- function(p_range = 2.0, y_factor = 3.0, seed = NULL) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_batch_effect <- function(offset_std = 0.0, slope_std = 0.0, gain_std = 0.0, variation_scope = "sample", seed = NULL) {
+n4m_batch_effect <- function(offset_std = 0.02, slope_std = 0.01, gain_std = 0.03, variation_scope = "sample", seed = NULL) {
   .n4m_estimator("augmentation.scattering.batch_effect", c("augmenter"), list(offset_std = offset_std, slope_std = slope_std, gain_std = gain_std, variation_scope = variation_scope, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_dead_band <- function(n_bands = 1L, width_low = 5L, width_high = 10L, noise_std = 0.05, probability = 0.0, variation_scope = "sample", seed = NULL) {
+n4m_dead_band <- function(n_bands = 1L, width_low = 10L, width_high = 30L, noise_std = 0.05, probability = 1.0, variation_scope = "sample", seed = NULL) {
   .n4m_estimator("augmentation.scattering.dead_band", c("augmenter"), list(n_bands = n_bands, width_low = width_low, width_high = width_high, noise_std = noise_std, probability = probability, variation_scope = variation_scope, seed = seed))
 }
 
@@ -1040,6 +1042,12 @@ n4m_local_density <- function(valid_mask = c(), mode = "training", n_neighbors =
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
+n4m_model_comparison <- function(test = "paired_t", test_train_ratio = 0.0, zero_method = "wilcox", method = "auto", correction = FALSE, mcnemar_method = "exact", posthoc = "none", control = -1L) {
+  .n4m_estimator("diagnostics.model_comparison", c("generic"), list(test = test, test_train_ratio = test_train_ratio, zero_method = zero_method, method = method, correction = correction, mcnemar_method = mcnemar_method, posthoc = posthoc, control = control))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
 n4m_model_selection <- function() {
   .n4m_estimator("diagnostics.model_selection", c("generic"), list())
 }
@@ -1220,14 +1228,14 @@ n4m_relative_gain <- function() {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_opls_da <- function(n_components = 2L, pls_components = 1L, scale_x = TRUE, scale_y = TRUE) {
-  .n4m_estimator("models.classification.opls_da", c("classifier"), list(n_components = n_components, pls_components = pls_components, scale_x = scale_x, scale_y = scale_y))
+n4m_opls_da <- function(n_components = 2L, pls_components = 1L, scale_x = TRUE, scale_y = TRUE, probability = "softmax") {
+  .n4m_estimator("models.classification.opls_da", c("classifier"), list(n_components = n_components, pls_components = pls_components, scale_x = scale_x, scale_y = scale_y, probability = probability))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_pls_da <- function(n_components = 2L, scale_x = TRUE, scale_y = TRUE) {
-  .n4m_estimator("models.classification.pls_da", c("classifier"), list(n_components = n_components, scale_x = scale_x, scale_y = scale_y))
+n4m_pls_da <- function(n_components = 2L, scale_x = TRUE, scale_y = TRUE, probability = "softmax") {
+  .n4m_estimator("models.classification.pls_da", c("classifier"), list(n_components = n_components, scale_x = scale_x, scale_y = scale_y, probability = probability))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1694,7 +1702,7 @@ n4m_axis_unit_conversion <- function(source_unit = "nm", target_unit = "cm-1", s
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_crop <- function(start = NULL, end = NULL) {
+n4m_crop <- function(start = 0L, end = 2147483647L) {
   .n4m_estimator("preprocessing.resampling.crop", c("transformer"), list(start = start, end = end))
 }
 
@@ -1976,8 +1984,8 @@ n4m_wavelet_svd <- function(family = "haar", mode = "periodization", max_level =
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_bipls <- function(n_components = 10L, n_intervals = 10L, min_intervals = 1L, cv = 3L, procedure = "nipals_segments", component_selection = "minimum", max_steps = 30L, full_path = FALSE, scoring = "rmse", combination_method = "union", preset = "none") {
-  .n4m_estimator("selection.bipls", c("selector"), list(n_components = n_components, n_intervals = n_intervals, min_intervals = min_intervals, cv = cv, procedure = procedure, component_selection = component_selection, max_steps = max_steps, full_path = full_path, scoring = scoring, combination_method = combination_method, preset = preset))
+n4m_bipls <- function(n_components = 10L, n_intervals = 10L, min_intervals = 1L, cv = 3L, procedure = "nipals_segments", component_selection = "minimum", max_steps = 30L, full_path = FALSE, scoring = "rmse", combination_method = "union", scale_x = FALSE, preset = "none") {
+  .n4m_estimator("selection.bipls", c("selector"), list(n_components = n_components, n_intervals = n_intervals, min_intervals = min_intervals, cv = cv, procedure = procedure, component_selection = component_selection, max_steps = max_steps, full_path = full_path, scoring = scoring, combination_method = combination_method, scale_x = scale_x, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -2030,8 +2038,8 @@ n4m_interval <- function(interval_size = 32L, step = 0L) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_interval_select <- function(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L, search = "single_window", component_selection = "minimum", max_steps = 1L, full_path = FALSE, scoring = "rmse", combination_method = "union", preset = "none") {
-  .n4m_estimator("selection.interval_select", c("selector"), list(n_components = n_components, interval_width = interval_width, interval_step = interval_step, cv = cv, search = search, component_selection = component_selection, max_steps = max_steps, full_path = full_path, scoring = scoring, combination_method = combination_method, preset = preset))
+n4m_interval_select <- function(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L, search = "single_window", component_selection = "minimum", max_steps = 1L, full_path = FALSE, scoring = "rmse", combination_method = "union", scale_x = FALSE, preset = "none") {
+  .n4m_estimator("selection.interval_select", c("selector"), list(n_components = n_components, interval_width = interval_width, interval_step = interval_step, cv = cv, search = search, component_selection = component_selection, max_steps = max_steps, full_path = full_path, scoring = scoring, combination_method = combination_method, scale_x = scale_x, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -2090,8 +2098,8 @@ n4m_shaving <- function(n_components = 10L, method = "SR", prop = 0.2, min_left 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_sipls <- function(n_components = 2L, interval_width = 10L, combination_size = 2L, cv = 3L) {
-  .n4m_estimator("selection.sipls", c("selector"), list(n_components = n_components, interval_width = interval_width, combination_size = combination_size, cv = cv))
+n4m_sipls <- function(n_components = 2L, interval_width = 10L, combination_size = 2L, cv = 3L, scale_x = FALSE) {
+  .n4m_estimator("selection.sipls", c("selector"), list(n_components = n_components, interval_width = interval_width, combination_size = combination_size, cv = cv, scale_x = scale_x))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -2126,8 +2134,8 @@ n4m_t2 <- function(n_components = 10L, alpha_thresholds = c(0.2, 0.15, 0.1, 0.05
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_uve <- function(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = 0L, cv = 0L, resampling = "plan", n_runs = 3L, ratio = 0.75, stability_threshold = -1.0, small_support_fallback = FALSE, threshold_percentile = -1.0, preset = "none") {
-  .n4m_estimator("selection.uve", c("selector"), list(n_components = n_components, noise_features = noise_features, noise_scale = noise_scale, noise_seed = noise_seed, min_features = min_features, cv = cv, resampling = resampling, n_runs = n_runs, ratio = ratio, stability_threshold = stability_threshold, small_support_fallback = small_support_fallback, threshold_percentile = threshold_percentile, preset = preset))
+n4m_uve <- function(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = 0L, cv = 0L, resampling = "plan", n_runs = 3L, ratio = 0.75, stability_threshold = -1.0, small_support_fallback = FALSE, threshold_percentile = -1.0, assessment_fraction = 0.2, preset = "none") {
+  .n4m_estimator("selection.uve", c("selector"), list(n_components = n_components, noise_features = noise_features, noise_scale = noise_scale, noise_seed = noise_seed, min_features = min_features, cv = cv, resampling = resampling, n_runs = n_runs, ratio = ratio, stability_threshold = stability_threshold, small_support_fallback = small_support_fallback, threshold_percentile = threshold_percentile, assessment_fraction = assessment_fraction, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -2174,7 +2182,7 @@ n4m_kbins_stratified <- function(test_size = 0.25, seed = NULL, n_bins = 5L, str
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_kennard_stone <- function(test_size = NULL, n_train = NULL, metric = "euclidean", pca_components = 0L) {
+n4m_kennard_stone <- function(test_size = NULL, n_train = NULL, metric = "euclidean", pca_components = 0.0) {
   .n4m_estimator("splitters.kennard_stone", c("splitter"), list(test_size = test_size, n_train = n_train, metric = metric, pca_components = pca_components))
 }
 
@@ -2192,19 +2200,19 @@ n4m_split_splitter <- function(test_size = 0.25, seed = NULL) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_spxy <- function(test_size = 0.25, metric = "euclidean", pca_components = 0L) {
+n4m_spxy <- function(test_size = 0.25, metric = "euclidean", pca_components = 0.0) {
   .n4m_estimator("splitters.spxy", c("splitter"), list(test_size = test_size, metric = metric, pca_components = pca_components))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_spxy_fold <- function(n_splits = 5L, y_metric = "euclidean", metric = "euclidean", pca_components = 0L) {
+n4m_spxy_fold <- function(n_splits = 5L, y_metric = "euclidean", metric = "euclidean", pca_components = 0.0) {
   .n4m_estimator("splitters.spxy_fold", c("splitter"), list(n_splits = n_splits, y_metric = y_metric, metric = metric, pca_components = pca_components))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_spxy_g_fold <- function(n_splits = 5L, y_metric = "euclidean", aggregation = "mean", metric = "euclidean", pca_components = 0L, test_size = 0.0) {
+n4m_spxy_g_fold <- function(n_splits = 5L, y_metric = "euclidean", aggregation = "mean", metric = "euclidean", pca_components = 0.0, test_size = 0.0) {
   .n4m_estimator("splitters.spxy_g_fold", c("splitter"), list(n_splits = n_splits, y_metric = y_metric, aggregation = aggregation, metric = metric, pca_components = pca_components, test_size = test_size))
 }
 

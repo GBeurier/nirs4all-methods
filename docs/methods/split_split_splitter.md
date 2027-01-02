@@ -19,7 +19,7 @@ A parameter that a call leaves unset (`None` in Python, `NULL` in R) takes the d
 
 **C ABI:** [`n4m_model_selection_data_twinning_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L172) · [`n4m_model_selection_data_twinning_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L174) · [`n4m_model_selection_data_twinning_split`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L175). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SPlitSplitter(*, test_size=0.25, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9423).
+**Python (source-verified):** [`SPlitSplitter(*, test_size=0.25, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10030).
 
 ```python
 from n4m.roles import SPlitSplitter
@@ -29,7 +29,7 @@ folds = list(SPlitSplitter().split(X))
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_split_splitter(test_size = 0.25, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2189).
+**R (source-verified):** [`n4m_split_splitter(test_size = 0.25, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2197).
 
 ```r
 library(n4m)
@@ -49,7 +49,7 @@ folds = result.folds;  % Add 1 to train and test indices before indexing X.
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`SPlitSplitter.split(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10174).
+**JavaScript / WASM (source-verified):** [`SPlitSplitter.split(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10249).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -91,7 +91,7 @@ Producing model-independent train/test twins intended to have similar multivaria
 
 ### Limits and validation
 
-The Python names are `SPlitSplitter` and `DataTwinning`. The test twin needs at least two rows and at most `ceil(n / 2)`. The grouping schedule follows R twinning at compatible sizes and balances group sizes for other valid test counts.
+The Python names are `SPlitSplitter` and `DataTwinning`. The test twin needs at least two rows and at most `ceil(n / 2)`. The grouping schedule follows R twinning at compatible sizes and balances group sizes for other valid test counts. In Python, `split(X, y, groups)` ignores `y` and `groups`, as in scikit-learn.
 
 ### Implementation
 

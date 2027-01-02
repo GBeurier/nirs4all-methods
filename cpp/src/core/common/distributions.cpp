@@ -175,6 +175,10 @@ static double beta_tail(double a, double b, double x, double y, double lx, doubl
     return 1.0 - std::exp(log_beta_prefactor(b, a, y, x, ly, lx)) * beta_fraction(b, a, y, x) / b;
 }
 
+double regularized_beta(double a, double b, double x, double y) noexcept {
+    return beta_tail(a, b, x, y, std::log(x), std::log(y));
+}
+
 double chi2_quantile(double tail, double df, bool upper) noexcept {
     if (!valid_tail(tail) || !valid_df(df)) return nan_value;
     const double a = 0.5 * df;

@@ -18,7 +18,7 @@ class CropTransformer(StatelessOperator):
 
     _C_PREFIX = "n4m_transform_crop"
 
-    def __init__(self, start: int, end: int):
+    def __init__(self, start: int = 0, end: int = 2147483647):
         super().__init__()
         self.start = int(start)
         self.end = int(end)
@@ -35,6 +35,11 @@ class CropTransformer(StatelessOperator):
 
     def transform(self, X) -> np.ndarray:
         X = as_f64_2d(X)
+        # The direct C constructor reserves -1 for an omitted upper bound.
+        if self.end == -1:
+            from n4m.roles import CropTransformer
+
+            return CropTransformer(start=self.start, end=self.end).fit_transform(X)
         handle = self._ensure_handle()
         out_cols = int(lib.n4m_transform_crop_output_cols(handle, ctypes.c_int64(X.shape[1])))
         if out_cols <= 0:

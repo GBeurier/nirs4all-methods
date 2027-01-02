@@ -612,6 +612,12 @@
     "name": "local density"
   },
   {
+    "id": "diagnostics.model_comparison",
+    "family": "diagnostics",
+    "page": "diagnostics_model_comparison",
+    "name": "model comparison"
+  },
+  {
     "id": "diagnostics.model_selection",
     "family": "diagnostics",
     "page": "one_se_rule",

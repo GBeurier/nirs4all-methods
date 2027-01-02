@@ -84,7 +84,7 @@ Comparison with [MBAnalysis::MBPLS 2.1.1](https://bmahieuoniris.r-universe.dev/M
 
 **C ABI:** [`n4m_estimators_mb_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L146). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`MBPLS(*, n_components=2, block_weighting='sqrt_width', solver='nipals', max_iter=500, tol=1e-06, standardize=False, scale_y=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4444).
+**Python (source-verified):** [`MBPLS(*, n_components=2, block_weighting='sqrt_width', solver='nipals', max_iter=500, tol=1e-06, standardize=False, scale_y=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4529).
 
 ```python
 from n4m.roles import MBPLS
@@ -96,7 +96,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. List the number of columns in each block. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_mb_pls(n_components = 2L, block_weighting = "sqrt_width", solver = "nipals", max_iter = 500L, tol = 1e-06, standardize = FALSE, scale_y = FALSE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1313).
+**R (source-verified):** [`n4m_mb_pls(n_components = 2L, block_weighting = "sqrt_width", solver = "nipals", max_iter = 500L, tol = 1e-06, standardize = FALSE, scale_y = FALSE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1321).
 
 ```r
 library(n4m)
@@ -120,7 +120,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows. Give the number of columns in each block.
 
-**JavaScript / WASM (source-verified):** [`MBPLS.fit(X_train, y_train, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4794).
+**JavaScript / WASM (source-verified):** [`MBPLS.fit(X_train, y_train, { blocks })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L4857).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

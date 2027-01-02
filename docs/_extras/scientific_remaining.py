@@ -906,8 +906,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Restricting a model to a known spectral region or removing detector edge bands.",
         "Indices are positions, not physical wavelengths; grids must already be consistent. "
         "Cropping can discard predictive bands and changes downstream feature alignment.",
-        "The first retained channel is `start`. The upper endpoint is excluded. A slice cannot "
-        "start beyond the last channel.",
+        "The upper endpoint is excluded. Negative positions count from the end. Empty slices fail.",
         _REPO + "cpp/src/core/preprocessing/resampling/crop.c",
     ),
     "pp_derivate": _entry(
@@ -2812,6 +2811,16 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         + "cpp/src/c_api/c_api_preflight.cpp; "
         + _REPO
         + "cpp/tests/test_group_means.cpp",
+    ),
+    "diagnostics_model_comparison": _entry(
+        "Paired comparisons of models",
+        "Nadeau and Bengio (2003), [Inference for the Generalization Error](https://doi.org/10.1023/A:1024068626366). "
+        "Demšar (2006), [Statistical Comparisons of Classifiers over Multiple Data Sets](https://www.jmlr.org/papers/v7/demsar06a.html).",
+        "Keep all model scores for one experimental unit together in one row.",
+        "Test paired scores, binary correctness or ranks over independent data sets.",
+        "Folds sharing training rows are dependent. The resampling correction is approximate.",
+        "Use two-sided probabilities for paired differences. Return adjusted comparisons in index order.",
+        _REPO + "cpp/src/core/model_comparison.cpp and " + _REPO + "parity/model_comparison_reference.py",
     ),
     "diagnostics_paired_bootstrap": _entry(
         "Interval of the difference between two models",

@@ -158,7 +158,7 @@ for (const Cls of [n4m.PLSDA, n4m.OPLSDA]) {
             const row = scores.slice(i * labels.length, (i + 1) * labels.length);
             assert.equal(predicted[i], labels[row.indexOf(Math.max(...row))]);
         }
-        assert.equal(typeof fitted.predictProba, "undefined");
+        assert.equal(fitted.predictProba(xTest).data.length, scores.length);
     } finally {
         fitted.dispose();
     }

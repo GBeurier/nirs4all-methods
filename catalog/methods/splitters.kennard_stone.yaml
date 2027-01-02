@@ -39,6 +39,14 @@ parity:
       output: "Training rows in selection order and the test set."
       metric: "Identical training row sequence and identical test set."
       test: "benchmarks/cross_binding/tests/test_published_references_splitters.py:test_kennard_stone_matches_astartes"
+    - id: "pc_distances_v1"
+      operation: "split"
+      kind: "independent_reference"
+      reference: "SciPy 1.17.1 cdist, NumPy 2.4.6 SVD and prospectr 0.2.8 kenStone"
+      scenario: "Rank-deficient design, correlation, Chebyshev and PCA-whitened distance with optional variance fraction."
+      output: "Training indices"
+      metric: "Zero membership differences."
+      test: "bindings/python/tests/test_restore.py:test_splitters"
 bench:
   bench_id: "splitters.kennard_stone"
   registry_entry: null
@@ -71,9 +79,9 @@ estimator:
     - name: "metric"
       type: "enum"
       default: "euclidean"
-      choices: "[euclidean, manhattan, cosine]"
+      choices: "[euclidean, manhattan, cosine, correlation, chebyshev, mahalanobis]"
     - name: "pca_components"
-      type: "int"
+      type: "double"
       default: 0
       min: 0
 fq_name: "n4m.model_selection.splitters.kennard_stone"

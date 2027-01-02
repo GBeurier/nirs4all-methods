@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later */
 /*
  * Filter banks + single/multi-level DWT and IDWT kernels for the Phase 6
- * wavelets operators.  Coefficients are vendored from PyWavelets 1.6.0;
+ * wavelets operators.  Coefficients are vendored from PyWavelets (see LICENSES/PyWavelets.txt);
  * algorithms mirror ``pywt.dwt`` / ``pywt.wavedec`` / ``pywt.idwt`` /
- * ``pywt.waverec`` for the {haar, db4, sym4, coif1} families and the
+ * ``pywt.waverec`` for the discrete families and the
  * {periodization, symmetric, zero} boundary modes.
  *
  * Output-length conventions:
@@ -44,151 +44,32 @@
 
 /* ----------------------------- Filter banks ------------------------------ */
 
-static const double k_haar_dec_lo[2] = {
-     0.7071067811865476,  0.7071067811865476
-};
-static const double k_haar_dec_hi[2] = {
-    -0.7071067811865476,  0.7071067811865476
-};
-static const double k_haar_rec_lo[2] = {
-     0.7071067811865476,  0.7071067811865476
-};
-static const double k_haar_rec_hi[2] = {
-     0.7071067811865476, -0.7071067811865476
-};
+#include "wavelet_banks.inc"
 
-/* Daubechies D4 (db2). The reconstruction low-pass coefficients are
- * (1+sqrt(3), 3+sqrt(3), 3-sqrt(3), 1-sqrt(3)) / (4 sqrt(2)).
- * Reverse for analysis and alternate signs for the quadrature mirror. */
-static const double k_db2_dec_lo[4] = {
-    -0.12940952255126037, 0.2241438680420134, 0.8365163037378079, 0.48296291314453416
-};
-static const double k_db2_dec_hi[4] = {
-    -0.48296291314453416, 0.8365163037378079, -0.2241438680420134, -0.12940952255126037
-};
-static const double k_db2_rec_lo[4] = {
-    0.48296291314453416, 0.8365163037378079, 0.2241438680420134, -0.12940952255126037
-};
-static const double k_db2_rec_hi[4] = {
-    -0.12940952255126037, -0.2241438680420134, 0.8365163037378079, -0.48296291314453416
-};
-
-/* db4 (Daubechies-4, order 8). Vendored from PyWavelets 1.6.0. */
-static const double k_db4_dec_lo[8] = {
-    -0.010597401785069032,  0.0328830116668852,
-     0.030841381835560764, -0.18703481171909309,
-    -0.027983769416859854,  0.6308807679298589,
-     0.7148465705529157,    0.2303778133088965
-};
-static const double k_db4_dec_hi[8] = {
-    -0.2303778133088965,    0.7148465705529157,
-    -0.6308807679298589,   -0.027983769416859854,
-     0.18703481171909309,   0.030841381835560764,
-    -0.0328830116668852,   -0.010597401785069032
-};
-static const double k_db4_rec_lo[8] = {
-     0.2303778133088965,    0.7148465705529157,
-     0.6308807679298589,   -0.027983769416859854,
-    -0.18703481171909309,   0.030841381835560764,
-     0.0328830116668852,   -0.010597401785069032
-};
-static const double k_db4_rec_hi[8] = {
-    -0.010597401785069032, -0.0328830116668852,
-     0.030841381835560764,  0.18703481171909309,
-    -0.027983769416859854, -0.6308807679298589,
-     0.7148465705529157,   -0.2303778133088965
-};
-
-/* sym4 (Symlet-4, order 8).  Vendored from PyWavelets 1.6.0. */
-static const double k_sym4_dec_lo[8] = {
-    -0.07576571478927333,  -0.02963552764599851,
-     0.49761866763201545,   0.8037387518059161,
-     0.29785779560527736,  -0.09921954357684722,
-    -0.012603967262037833,  0.0322231006040427
-};
-static const double k_sym4_dec_hi[8] = {
-    -0.0322231006040427,   -0.012603967262037833,
-     0.09921954357684722,   0.29785779560527736,
-    -0.8037387518059161,    0.49761866763201545,
-     0.02963552764599851,  -0.07576571478927333
-};
-static const double k_sym4_rec_lo[8] = {
-     0.0322231006040427,   -0.012603967262037833,
-    -0.09921954357684722,   0.29785779560527736,
-     0.8037387518059161,    0.49761866763201545,
-    -0.02963552764599851,  -0.07576571478927333
-};
-static const double k_sym4_rec_hi[8] = {
-    -0.07576571478927333,   0.02963552764599851,
-     0.49761866763201545,  -0.8037387518059161,
-     0.29785779560527736,   0.09921954357684722,
-    -0.012603967262037833, -0.0322231006040427
-};
-
-/* coif1 (Coiflet-1, order 6).  Vendored from PyWavelets 1.6.0. */
-static const double k_coif1_dec_lo[6] = {
-    -0.015655728135791993, -0.07273261951252645,
-     0.3848648468648578,    0.8525720202116004,
-     0.3378976624574818,   -0.07273261951252645
-};
-static const double k_coif1_dec_hi[6] = {
-     0.07273261951252645,   0.3378976624574818,
-    -0.8525720202116004,    0.3848648468648578,
-     0.07273261951252645,  -0.015655728135791993
-};
-static const double k_coif1_rec_lo[6] = {
-    -0.07273261951252645,   0.3378976624574818,
-     0.8525720202116004,    0.3848648468648578,
-    -0.07273261951252645,  -0.015655728135791993
-};
-static const double k_coif1_rec_hi[6] = {
-    -0.015655728135791993,  0.07273261951252645,
-     0.3848648468648578,   -0.8525720202116004,
-     0.3378976624574818,    0.07273261951252645
-};
-
-/* ------------------------ Public helper functions ------------------------ */
-
-static void dec_filter_ptrs(n4m_wavelet_family_t family,
-                             const double** out_lo,
-                             const double** out_hi) {
-    const double* lo = NULL;
-    const double* hi = NULL;
-    switch (family) {
-        case N4M_WAVELET_HAAR:  lo = k_haar_dec_lo;  hi = k_haar_dec_hi;  break;
-        case N4M_WAVELET_DB4:   lo = k_db4_dec_lo;   hi = k_db4_dec_hi;   break;
-        case N4M_WAVELET_DB2:   lo = k_db2_dec_lo;   hi = k_db2_dec_hi;   break;
-        case N4M_WAVELET_SYM4:  lo = k_sym4_dec_lo;  hi = k_sym4_dec_hi;  break;
-        case N4M_WAVELET_COIF1: lo = k_coif1_dec_lo; hi = k_coif1_dec_hi; break;
-    }
-    if (out_lo != NULL) *out_lo = lo;
-    if (out_hi != NULL) *out_hi = hi;
+static const struct wavelet_bank* bank(n4m_wavelet_family_t family) {
+    return (unsigned)family < sizeof(banks) / sizeof(*banks) ? banks + family : NULL;
 }
 
-static void rec_filter_ptrs(n4m_wavelet_family_t family,
-                             const double** out_lo,
-                             const double** out_hi) {
-    const double* lo = NULL;
-    const double* hi = NULL;
-    switch (family) {
-        case N4M_WAVELET_HAAR:  lo = k_haar_rec_lo;  hi = k_haar_rec_hi;  break;
-        case N4M_WAVELET_DB4:   lo = k_db4_rec_lo;   hi = k_db4_rec_hi;   break;
-        case N4M_WAVELET_DB2:   lo = k_db2_rec_lo;   hi = k_db2_rec_hi;   break;
-        case N4M_WAVELET_SYM4:  lo = k_sym4_rec_lo;  hi = k_sym4_rec_hi;  break;
-        case N4M_WAVELET_COIF1: lo = k_coif1_rec_lo; hi = k_coif1_rec_hi; break;
-    }
-    if (out_lo != NULL) *out_lo = lo;
-    if (out_hi != NULL) *out_hi = hi;
+static void dec_filter_ptrs(n4m_wavelet_family_t family, const double** lo, const double** hi) {
+    const struct wavelet_bank* b = bank(family);
+    *lo = b ? b->taps : NULL;
+    *hi = b ? b->taps + b->length : NULL;
+}
+
+static void rec_filter_ptrs(n4m_wavelet_family_t family, const double** lo, const double** hi) {
+    const struct wavelet_bank* b = bank(family);
+    *lo = b ? b->taps + 2 * b->length : NULL;
+    *hi = b ? b->taps + 3 * b->length : NULL;
 }
 
 int n4m_wavelet_family_from_name(const char* name, n4m_wavelet_family_t* out) {
-    if (name == NULL || out == NULL) return -1;
-    if (strcmp(name, "haar")  == 0) { *out = N4M_WAVELET_HAAR;  return 0; }
-    if (strcmp(name, "db1")   == 0) { *out = N4M_WAVELET_HAAR;  return 0; }
-    if (strcmp(name, "db4")   == 0) { *out = N4M_WAVELET_DB4;   return 0; }
-    if (strcmp(name, "sym4")  == 0) { *out = N4M_WAVELET_SYM4;  return 0; }
-    if (strcmp(name, "db2") == 0) { *out = N4M_WAVELET_DB2; return 0; }
-    if (strcmp(name, "coif1") == 0) { *out = N4M_WAVELET_COIF1; return 0; }
+    if (!name || !out) return -1;
+    for (size_t i = 0; i < sizeof(banks) / sizeof(*banks); ++i) {
+        if (strcmp(name, banks[i].name) == 0) {
+            *out = (n4m_wavelet_family_t)i;
+            return 0;
+        }
+    }
     return -1;
 }
 
@@ -202,14 +83,8 @@ int n4m_wavelet_mode_from_name(const char* name, n4m_wavelet_mode_t* out) {
 }
 
 int32_t n4m_wavelet_filter_length(n4m_wavelet_family_t family) {
-    switch (family) {
-        case N4M_WAVELET_HAAR:  return 2;
-        case N4M_WAVELET_DB4:   return 8;
-        case N4M_WAVELET_SYM4:  return 8;
-        case N4M_WAVELET_DB2: return 4;
-        case N4M_WAVELET_COIF1: return 6;
-    }
-    return 0;
+    const struct wavelet_bank* b = bank(family);
+    return b ? b->length : 0;
 }
 
 void n4m_wavelet_dec_filters(n4m_wavelet_family_t family,
@@ -359,30 +234,14 @@ static void dwt_symmetric_or_zero(const double* in, int64_t n,
                 int64_t pos = (ext_idx - (L - 1)) % period;
                 if (pos < 0) pos += period;
                 v = in[pos < n ? pos : period - pos];
-            } else if (ext_idx < (int64_t)(L - 1)) {
-                /* Left pad. */
-                if (mode == N4M_WAVELET_MODE_ZERO) {
-                    v = 0.0;
-                } else {
-                    /* Edge-repeat reflection: index in the left pad is
-                     * (L-2-ext_idx); maps to in[L-2-ext_idx]. */
-                    const int64_t pos = (int64_t)(L - 2) - ext_idx;
-                    if (pos < 0 || pos >= n) continue;
-                    v = in[pos];
-                }
-            } else if (ext_idx < (int64_t)(L - 1) + n) {
-                v = in[ext_idx - (int64_t)(L - 1)];
             } else {
-                /* Right pad. */
+                const int64_t at = ext_idx - (L - 1);
                 if (mode == N4M_WAVELET_MODE_ZERO) {
-                    v = 0.0;
+                    v = at < 0 || at >= n ? 0.0 : in[at];
                 } else {
-                    /* Edge-repeat reflection: position past last sample is
-                     * (ext_idx - (L-1) - n), maps to in[n - 1 - q]. */
-                    const int64_t q = ext_idx - (int64_t)(L - 1) - n;
-                    const int64_t pos = (int64_t)(n - 1) - q;
-                    if (pos < 0 || pos >= n) continue;
-                    v = in[pos];
+                    /* A long bank may reflect across both endpoints repeatedly. */
+                    const int64_t pos = periodization_index(at, 2 * n);
+                    v = in[pos < n ? pos : 2 * n - 1 - pos];
                 }
             }
             accA += h_lo[i] * v;
@@ -510,11 +369,7 @@ n4m_status_t n4m_wavelet_idwt(const double* cA, const double* cD, int64_t m,
             const int64_t up_idx = 2 * tap;
             for (int32_t i = 0; i < L; ++i) {
                 int64_t pos = up_idx + (int64_t)i - (int64_t)roll;
-                if (pos < 0) {
-                    pos += period;
-                } else if (pos >= period) {
-                    pos -= period;
-                }
+                if (pos < 0 || pos >= period) pos = periodization_index(pos, period);
                 wrapped[pos] += g_lo[i] * v_cA + g_hi[i] * v_cD;
             }
         }

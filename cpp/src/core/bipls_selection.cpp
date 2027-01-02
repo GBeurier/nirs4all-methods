@@ -62,7 +62,7 @@ n4m_status_t select_by_bipls(Context& ctx,
             return segment_pls::first_local_minimum(
                 segment_pls::pls_val_rmse(selpls::select_columns(x, columns), y,
                                           std::min(lv, static_cast<std::int64_t>(columns.size())),
-                                          segments));
+                                          segments, cfg.scale_x != 0));
         };
 
         std::vector<std::int64_t> active(static_cast<std::size_t>(n_intervals));

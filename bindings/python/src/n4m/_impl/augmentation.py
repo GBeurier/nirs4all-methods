@@ -13,9 +13,9 @@ from .._ffi import lib
 from .._matrix import as_f64_2d, empty_like_f64, numpy_to_view
 from .._rng import PCG64
 from .estimator_base import StatefulOperator, StatelessOperator
+from .native import _wavelet_family
 
 # n4m_pp_wavelet_family_t / boundary / threshold / noise enums.
-_WAVELET_FAMILIES = {"haar": 0, "db4": 1, "sym4": 2, "coif1": 3, "db2": 4}
 _WAVELET_BOUNDARIES = {"periodization": 0, "symmetric": 1, "zero": 2, "reflect": 3}
 _WAVELET_THRESHOLDS = {"soft": 0, "hard": 1}
 _WAVELET_NOISE = {"median": 0, "std": 1}
@@ -24,7 +24,7 @@ _WAVELET_FEATURE_ENTROPY = {"energy": 0, "histogram": 1}
 
 def _wavelet_ids(family: str, mode: str) -> tuple[int, int]:
     try:
-        return _WAVELET_FAMILIES[family], _WAVELET_BOUNDARIES[mode]
+        return _wavelet_family(family), _WAVELET_BOUNDARIES[mode]
     except KeyError as exc:
         raise ValueError(f"Unknown wavelet param: {exc.args[0]!r}") from exc
 
@@ -102,7 +102,7 @@ class WaveletDenoise(StatelessOperator):
                  noise_estimator: str = "median"):
         super().__init__()
         try:
-            self._family = _WAVELET_FAMILIES[family]
+            self._family = _wavelet_family(family)
             self._mode = _WAVELET_BOUNDARIES[mode]
             self._thr = _WAVELET_THRESHOLDS[threshold_mode]
             self._noise = _WAVELET_NOISE[noise_estimator]
@@ -812,8 +812,8 @@ class BatchEffectAugmenter(_AugmenterBase):
 
     _C_PREFIX = "n4m_augmentation_batch_effect"
 
-    def __init__(self, offset_std: float = 0.0, slope_std: float = 0.0,
-                 gain_std: float = 0.0, variation_scope: int = 0,
+    def __init__(self, offset_std: float = 0.02, slope_std: float = 0.01,
+                 gain_std: float = 0.03, variation_scope: int = 0,
                  wavelengths=None, rng: Optional[PCG64] = None,
                  seed: int = 0):
         self.offset_std = float(offset_std)
@@ -862,9 +862,9 @@ class DeadBandAugmenter(_AugmenterBase):
 
     _C_PREFIX = "n4m_augmentation_dead_band"
 
-    def __init__(self, n_bands: int = 1, width_low: int = 5,
-                 width_high: int = 10, noise_std: float = 0.05,
-                 probability: float = 0.0, variation_scope: int = 0,
+    def __init__(self, n_bands: int = 1, width_low: int = 10,
+                 width_high: int = 30, noise_std: float = 0.05,
+                 probability: float = 1.0, variation_scope: int = 0,
                  rng: Optional[PCG64] = None, seed: int = 0):
         self.n_bands = int(n_bands)
         self.width_low = int(width_low)
@@ -887,7 +887,7 @@ class TemperatureAugmenter(_AugmenterBase):
 
     _C_PREFIX = "n4m_augmentation_temperature"
 
-    def __init__(self, temperature_delta: float = 0.0,
+    def __init__(self, temperature_delta: float = 5.0,
                  use_temp_range: bool = False, temp_low: float = -5.0,
                  temp_high: float = 5.0, enable_shift: bool = True,
                  enable_intensity: bool = True, enable_broadening: bool = True,

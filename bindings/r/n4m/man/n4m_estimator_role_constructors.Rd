@@ -78,6 +78,7 @@
 \alias{n4m_holm_adjust}
 \alias{n4m_linear_sum_assignment}
 \alias{n4m_local_density}
+\alias{n4m_model_comparison}
 \alias{n4m_model_selection}
 \alias{n4m_paired_bootstrap}
 \alias{n4m_pca_monitor}
@@ -321,7 +322,7 @@ n4m_edge_curvature(curvature_strength = 0.02, curvature_type = "random", asymmet
 n4m_stray_light(stray_light_fraction = 0.001, edge_enhancement = 2.0, edge_width = 0.1, include_peak_truncation = TRUE, seed = NULL)
 n4m_truncated_peak(peak_probability = 0.5, amplitude_min = 0.01, amplitude_max = 0.1, width_min = 50.0, width_max = 200.0, left_edge = TRUE, right_edge = TRUE, seed = NULL)
 n4m_moisture(water_activity_delta = 0.0, use_aw_range = FALSE, aw_low = 0.0, aw_high = 1.0, reference_water_activity = 0.5, free_water_fraction = 0.3, bound_water_shift = 25.0, moisture_content = 0.1, enable_shift = TRUE, enable_intensity = TRUE, seed = NULL)
-n4m_temperature(temperature_delta = 0.0, use_temp_range = FALSE, temp_low = -5.0, temp_high = 5.0, enable_shift = TRUE, enable_intensity = TRUE, enable_broadening = TRUE, region_specific = TRUE, seed = NULL)
+n4m_temperature(temperature_delta = 5.0, use_temp_range = FALSE, temp_low = -5.0, temp_high = 5.0, enable_shift = TRUE, enable_intensity = TRUE, enable_broadening = TRUE, region_specific = TRUE, seed = NULL)
 n4m_local_mixup(alpha = 0.2, k_neighbors = 5L, seed = NULL, return_lineage = FALSE)
 n4m_mixup(alpha = 0.2, seed = NULL, return_lineage = FALSE, per_batch = FALSE)
 n4m_detector_noise(signal = "absorbance", reference_electrons = 1000000.0, dark_electrons = 0.0, shot_noise = TRUE, read_noise = 100.0, flicker_noise = 0.0, flicker_exponent = 1.0, full_well = 0.0, adc_bits = 0L, seed = NULL)
@@ -331,8 +332,8 @@ n4m_multiplicative_noise(sigma_gain = 0.01, seed = NULL, variation_scope = "samp
 n4m_spike_noise(n_spikes_min = 1L, n_spikes_max = 3L, amplitude_min = -0.1, amplitude_max = 0.1, seed = NULL, variation_scope = "sample")
 n4m_random_x_op(op_kind = "multiply", operator_range_min = 0.97, operator_range_max = 1.03, seed = NULL, arithmetic = "float64")
 n4m_rotate_translate(p_range = 2.0, y_factor = 3.0, seed = NULL)
-n4m_batch_effect(offset_std = 0.0, slope_std = 0.0, gain_std = 0.0, variation_scope = "sample", seed = NULL)
-n4m_dead_band(n_bands = 1L, width_low = 5L, width_high = 10L, noise_std = 0.05, probability = 0.0, variation_scope = "sample", seed = NULL)
+n4m_batch_effect(offset_std = 0.02, slope_std = 0.01, gain_std = 0.03, variation_scope = "sample", seed = NULL)
+n4m_dead_band(n_bands = 1L, width_low = 10L, width_high = 30L, noise_std = 0.05, probability = 1.0, variation_scope = "sample", seed = NULL)
 n4m_emsc_distort(mult_low = 0.9, mult_high = 1.1, add_low = -0.05, add_high = 0.05, polynomial_order = 2L, polynomial_strength = 0.02, correlation = 0.3, seed = NULL)
 n4m_instrument_broaden(fwhm = 5.0, use_fwhm_range = FALSE, fwhm_low = 3.0, fwhm_high = 8.0, variation_scope = "sample", seed = NULL)
 n4m_particle_size(mean_size_um = 50.0, size_variation_um = 15.0, use_size_range = FALSE, size_range_low_um = 5.0, size_range_high_um = 500.0, reference_size_um = 50.0, wavelength_exponent = 1.5, size_effect_strength = 0.1, include_path_length = TRUE, path_length_sensitivity = 0.5, seed = NULL)
@@ -365,6 +366,7 @@ n4m_hdbscan(min_cluster_size = 5L, min_samples = NULL, selection_method = "eom",
 n4m_holm_adjust()
 n4m_linear_sum_assignment(maximize = FALSE)
 n4m_local_density(valid_mask = c(), mode = "training", n_neighbors = 20L, neighbourhood = "k_distance", density_offset = 0.0, preset = "none")
+n4m_model_comparison(test = "paired_t", test_train_ratio = 0.0, zero_method = "wilcox", method = "auto", correction = FALSE, mcnemar_method = "exact", posthoc = "none", control = -1L)
 n4m_model_selection()
 n4m_paired_bootstrap(metric = "mean_score", interval = "bca", confidence = 0.95, n_resamples = 9999L, seed = NULL)
 n4m_pca_monitor(max_components = 5L, n_folds = 5L, alpha = 0.05)
@@ -395,8 +397,8 @@ n4m_y_outlier(method = "iqr", threshold = 0.0, lower_percentile = 1.0, upper_per
 n4m_normalize_loss()
 n4m_ranking(method = "average_rank", higher_is_better = FALSE, tie_tolerance = 0.0, initial_mean = 25.0, k_factor = 32.0, elo_scale = 400.0, prior_sigma = 8.333333333333334, beta = 4.166666666666667, dynamics = 0.0, draw_margin = 0.740466587452148, regularization = 1.0, convergence_tolerance = 1e-08, max_iterations = 10000L)
 n4m_relative_gain()
-n4m_opls_da(n_components = 2L, pls_components = 1L, scale_x = TRUE, scale_y = TRUE)
-n4m_pls_da(n_components = 2L, scale_x = TRUE, scale_y = TRUE)
+n4m_opls_da(n_components = 2L, pls_components = 1L, scale_x = TRUE, scale_y = TRUE, probability = "softmax")
+n4m_pls_da(n_components = 2L, scale_x = TRUE, scale_y = TRUE, probability = "softmax")
 n4m_pls_lda(n_components = 2L, solver = "simpls", preset = "none")
 n4m_pls_logistic(n_components = 2L, max_iter = 500L)
 n4m_pls_qda(n_components = 2L, solver = "simpls", preset = "none")
@@ -475,7 +477,7 @@ n4m_spectral_encoding(kind = "lvse", width = 64L, rank = 4L, overlap = 0.0, stan
 n4m_epo(scale = TRUE, n_components = 1L, differences = "regression")
 n4m_osc(n_components = 1L, scale = TRUE)
 n4m_axis_unit_conversion(source_unit = "nm", target_unit = "cm-1", spectral_density = FALSE)
-n4m_crop(start = NULL, end = NULL)
+n4m_crop(start = 0L, end = 2147483647L)
 n4m_kbins_discretizer(n_bins = 5L, strategy = "uniform", encode = "ordinal", return_centers = FALSE)
 n4m_range_discretizer(edges = NULL)
 n4m_resample_transformer(num_samples = NULL)
@@ -522,7 +524,7 @@ n4m_wavelet_denoise(family = "db4", mode = "periodization", level = 3L, threshol
 n4m_wavelet_features(family = "haar", mode = "periodization", max_level = 3L, entropy = "energy", n_coeffs_per_level = 0L)
 n4m_wavelet_pca(family = "haar", mode = "periodization", max_level = 2L, n_components = 5.0, per_level = FALSE, whiten = FALSE)
 n4m_wavelet_svd(family = "haar", mode = "periodization", max_level = 2L, n_components = 5.0, per_level = FALSE)
-n4m_bipls(n_components = 10L, n_intervals = 10L, min_intervals = 1L, cv = 3L, procedure = "nipals_segments", component_selection = "minimum", max_steps = 30L, full_path = FALSE, scoring = "rmse", combination_method = "union", preset = "none")
+n4m_bipls(n_components = 10L, n_intervals = 10L, min_intervals = 1L, cv = 3L, procedure = "nipals_segments", component_selection = "minimum", max_steps = 30L, full_path = FALSE, scoring = "rmse", combination_method = "union", scale_x = FALSE, preset = "none")
 n4m_bve(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, seed = 0L)
 n4m_cars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L, procedure = "single_chain", top_k = 0L, n_sample_runs = 100L, n_cars_runs = 20L, fit_samples_ratio = 0.9, max_iter = 100L, n_monte_carlo = 50L, n_variables_ratio_start = 1.0, n_variables_ratio_end = 0.0, preset = "none")
 n4m_emcuve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, n_ensembles = 10L, vote_threshold = 0.5, sample_size = 0L, n_runs = 100L, threshold_mode = "abs_max")
@@ -531,7 +533,7 @@ n4m_ga(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30
 n4m_ld_prune(window_size = 50L, threshold = 0.8)
 n4m_marker_qc(min_maf = 0.0, max_missing = 1.0, min_hwe = 0.0)
 n4m_interval(interval_size = 32L, step = 0L)
-n4m_interval_select(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L, search = "single_window", component_selection = "minimum", max_steps = 1L, full_path = FALSE, scoring = "rmse", combination_method = "union", preset = "none")
+n4m_interval_select(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L, search = "single_window", component_selection = "minimum", max_steps = 1L, full_path = FALSE, scoring = "rmse", combination_method = "union", scale_x = FALSE, preset = "none")
 n4m_ipw(n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L, preset = "none")
 n4m_irf(n_components = 10L, pretreatment = "center", n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L, procedure = "rmsecv_chain", variance_factor = 0.3, subset_expansion_factor = 3L, acceptance_factor = 0.1, cv = 10L, interval_output = "best_prefix_union", n_intervals_to_select = 1L, preset = "none")
 n4m_iriv(n_components = 10L, n_folds = 5L, pretreatment = "center", seed = 0L, preset = "none")
@@ -541,13 +543,13 @@ n4m_randomization(n_components = 2L, n_permutations = 200L, randomization_seed =
 n4m_rep(n_components = 10L, ratio = 0.75, vip_threshold = 0.5, n_repeats = 3L, seed = 0L)
 n4m_scars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_loops = 50L, n_monte_carlo = 100L, sample_ratio = 0.7, lv_rule = "one_sd", cv_order = "sorted", seed = 0L)
 n4m_shaving(n_components = 10L, method = "SR", prop = 0.2, min_left = 2.0, comp_type = "CV", n_segments = 10L, seed = 0L)
-n4m_sipls(n_components = 2L, interval_width = 10L, combination_size = 2L, cv = 3L)
+n4m_sipls(n_components = 2L, interval_width = 10L, combination_size = 2L, cv = 3L, scale_x = FALSE)
 n4m_spa(validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE, procedure = "qr_prefix_mlr", top_k = 0L, n_components = 2L, cv = 5L, scale = TRUE, preset = "none")
 n4m_st(n_components = 5L, shrink = c(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), n_segments = 10L, seed = 0L)
 n4m_stability(top_k = NULL, n_components = 2L, pretreatment = "center", n_runs = 1000L, ratio = 0.75, seed = 0L)
 n4m_swpa_pls(n_components = 10L, n_runs = 1000L, window_size = 0L, ratio = 0.75, alpha = 0.05, significance_test = "rank_sum", permutation_rule = "matched_model", seed = 0L, preset = "none")
 n4m_t2(n_components = 10L, alpha_thresholds = c(0.2, 0.15, 0.1, 0.05, 0.01), ratio = 0.75, seed = 0L)
-n4m_uve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = 0L, cv = 0L, resampling = "plan", n_runs = 3L, ratio = 0.75, stability_threshold = -1.0, small_support_fallback = FALSE, threshold_percentile = -1.0, preset = "none")
+n4m_uve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = 0L, cv = 0L, resampling = "plan", n_runs = 3L, ratio = 0.75, stability_threshold = -1.0, small_support_fallback = FALSE, threshold_percentile = -1.0, assessment_fraction = 0.2, preset = "none")
 n4m_variable_select(top_k = NULL, n_components = 2L, rank_method = "vip")
 n4m_vip_spa(n_components = 2L, vip_threshold = 1.0, validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE, procedure = "qr_prefix_mlr", top_k = 0L, cv = 5L, scale = TRUE, preset = "none")
 n4m_vissa(n_components = 10L, n_folds = 5L, pretreatment = "center", n_submodels = 5000L, ratio = 0.05, seed = 0L, procedure = "nested_shrinking_rounds", top_k = 0L, max_iter = 100L, preset = "none")
@@ -555,12 +557,12 @@ n4m_wvc(top_k = NULL, n_components = 2L, normalize = TRUE)
 n4m_wvc_threshold(n_components = 2L, normalize = TRUE, threshold = 0.5)
 n4m_binned_strat_group_kfold(n_splits = 5L, n_bins = 5L, strategy = "uniform", shuffle = TRUE, seed = NULL)
 n4m_kbins_stratified(test_size = 0.25, seed = NULL, n_bins = 5L, strategy = "uniform")
-n4m_kennard_stone(test_size = NULL, n_train = NULL, metric = "euclidean", pca_components = 0L)
+n4m_kennard_stone(test_size = NULL, n_train = NULL, metric = "euclidean", pca_components = 0.0)
 n4m_kmeans(test_size = 0.25, seed = NULL, max_iter = 100L, metric = "euclidean", pca_components = 0L)
 n4m_split_splitter(test_size = 0.25, seed = NULL)
-n4m_spxy(test_size = 0.25, metric = "euclidean", pca_components = 0L)
-n4m_spxy_fold(n_splits = 5L, y_metric = "euclidean", metric = "euclidean", pca_components = 0L)
-n4m_spxy_g_fold(n_splits = 5L, y_metric = "euclidean", aggregation = "mean", metric = "euclidean", pca_components = 0L, test_size = 0.0)
+n4m_spxy(test_size = 0.25, metric = "euclidean", pca_components = 0.0)
+n4m_spxy_fold(n_splits = 5L, y_metric = "euclidean", metric = "euclidean", pca_components = 0.0)
+n4m_spxy_g_fold(n_splits = 5L, y_metric = "euclidean", aggregation = "mean", metric = "euclidean", pca_components = 0.0, test_size = 0.0)
 n4m_systematic_circular(test_size = 0.25, seed = NULL)
 n4m_concentration_sampler(law = "dirichlet", n_samples = NULL, correlation = c(), seed = NULL)
 n4m_finite_column_quantiles(probabilities = NULL)
@@ -604,6 +606,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{angle}{Native parameter (double); defaults come from the n4m manifest.}
 \item{arithmetic}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{as_percent}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{assessment_fraction}{Native parameter (double); defaults come from the n4m manifest.}
 \item{asymmetry}{Native parameter (double); defaults come from the n4m manifest.}
 \item{auto_offset}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{autoscaling}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -680,9 +683,10 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{constant_target}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{constant_value}{Native parameter (double); defaults come from the n4m manifest.}
 \item{contamination}{Native parameter (double); defaults come from the n4m manifest.}
+\item{control}{Native parameter (int); defaults come from the n4m manifest.}
 \item{conventions}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{convergence_tolerance}{Native parameter (double); defaults come from the n4m manifest.}
-\item{correction}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{correction}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{correlation}{Native parameter (double); defaults come from the n4m manifest.}
 \item{count_self}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{covariance_weight}{Native parameter (double); defaults come from the n4m manifest.}
@@ -898,6 +902,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{mcd_schedule}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{mcd_start}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{mcd_support_fraction}{Native parameter (double); defaults come from the n4m manifest.}
+\item{mcnemar_method}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{mean_size_um}{Native parameter (double); defaults come from the n4m manifest.}
 \item{memory_limit}{Native parameter (int); defaults come from the n4m manifest.}
 \item{meta_intercept}{Native parameter (double_array); defaults come from the n4m manifest.}
@@ -1019,7 +1024,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{path_length}{Native parameter (double); defaults come from the n4m manifest.}
 \item{path_length_sensitivity}{Native parameter (double); defaults come from the n4m manifest.}
 \item{path_length_std}{Native parameter (double); defaults come from the n4m manifest.}
-\item{pca_components}{Native parameter (int); defaults come from the n4m manifest.}
+\item{pca_components}{Native parameter (double); defaults come from the n4m manifest.}
 \item{peak_probability}{Native parameter (double); defaults come from the n4m manifest.}
 \item{per_batch}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{per_component_penalty}{Native parameter (double); defaults come from the n4m manifest.}
@@ -1040,6 +1045,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{polyorder}{Native parameter (int); defaults come from the n4m manifest.}
 \item{pool_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{population_size}{Native parameter (int); defaults come from the n4m manifest.}
+\item{posthoc}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{prediction}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{prediction_kind}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{presence}{Native parameter (int_array); defaults come from the n4m manifest.}
@@ -1186,7 +1192,9 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{temp_high}{Native parameter (double); defaults come from the n4m manifest.}
 \item{temp_low}{Native parameter (double); defaults come from the n4m manifest.}
 \item{temperature_delta}{Native parameter (double); defaults come from the n4m manifest.}
+\item{test}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{test_size}{Native parameter (double); defaults come from the n4m manifest.}
+\item{test_train_ratio}{Native parameter (double); defaults come from the n4m manifest.}
 \item{tgt_min}{Native parameter (double); defaults come from the n4m manifest.}
 \item{tgt_n}{Native parameter (int); defaults come from the n4m manifest.}
 \item{tgt_step}{Native parameter (double); defaults come from the n4m manifest.}
@@ -1254,6 +1262,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{within_sd_confidence}{Native parameter (double); defaults come from the n4m manifest.}
 \item{y_factor}{Native parameter (double); defaults come from the n4m manifest.}
 \item{y_metric}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{zero_method}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{zero_scale}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{zero_spread}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{zero_to_one_ratio}{Native parameter (int); defaults come from the n4m manifest.}
@@ -1342,6 +1351,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_holm_adjust}: \code{diagnostics.holm_adjust} (generic)
 \item \code{n4m_linear_sum_assignment}: \code{diagnostics.linear_sum_assignment} (generic)
 \item \code{n4m_local_density}: \code{diagnostics.local_density} (generic)
+\item \code{n4m_model_comparison}: \code{diagnostics.model_comparison} (generic)
 \item \code{n4m_model_selection}: \code{diagnostics.model_selection} (generic)
 \item \code{n4m_paired_bootstrap}: \code{diagnostics.paired_bootstrap} (generic)
 \item \code{n4m_pca_monitor}: \code{diagnostics.pca_monitor} (generic)

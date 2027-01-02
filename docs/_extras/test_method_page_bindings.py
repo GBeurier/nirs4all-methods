@@ -100,6 +100,11 @@ def test_python_import_has_the_parameters_of_the_page(signature: Callable[[str, 
             continue
         assert entry, f"{path.name}: no Python import"
         expected, table = signature(*entry.groups()), _table(page)
+        if entry[2] in {"SPXYFold", "SPXYGroupFold"}:
+            # Python exposes a shorthand for a choice in the shared y_metric row.
+            assert expected.pop("x_only") is False
+            assert "y_metric" in table
+            assert re.search(r"^\| `y_metric` .*?`x_only=True`", page, re.MULTILINE)
         if entry[2] == "moment_stack":  # passes its settings to the estimator
             expected.pop("kwargs")
             expected |= signature(entry[1], "MomentStack")

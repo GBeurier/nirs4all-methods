@@ -258,6 +258,7 @@ def test_the_window_generator_and_the_selector_keep_distinct_parameters():
     assert selector._method_id == "selection.interval_select"
     assert set(generator().get_params()) == {"interval_size", "step"}
     assert set(selector().get_params()) == {
+        "scale_x",
         "n_components",
         "interval_width",
         "interval_step",

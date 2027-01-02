@@ -130,7 +130,7 @@ def test_target_shapes_are_never_reinterpreted():
     with pytest.raises(ValueError, match="y must have shape"):
         filt.get_mask(X, y[:-1])
     with pytest.raises(ValueError, match="y must have shape"):
-        roles.KennardStone().split(X, y.reshape(2, -1)).__next__()
+        roles.SPXY().split(X, y.reshape(2, -1)).__next__()
 
 
 def test_failed_refit_keeps_labels_shape_and_feature_names():

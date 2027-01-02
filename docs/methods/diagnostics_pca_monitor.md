@@ -6,7 +6,7 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.pca_monitor` · _C
 
 **C ABI:** [`n4m_stats_pca_monitor`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L754). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PCAMonitor(*, max_components=5, n_folds=5, alpha=0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3053).
+**Python (source-verified):** [`PCAMonitor(*, max_components=5, n_folds=5, alpha=0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3120).
 
 ```python
 from n4m.roles import PCAMonitor
@@ -16,7 +16,7 @@ result = PCAMonitor().run(X, X_target=X_target)
 
 Use one sample per row. Use calibration spectra in X and new spectra in X_target.
 
-**R (source-verified):** [`n4m_pca_monitor(max_components = 5L, n_folds = 5L, alpha = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1055).
+**R (source-verified):** [`n4m_pca_monitor(max_components = 5L, n_folds = 5L, alpha = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1063).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.pca_monitor', X, struct(), X_target);
 
 Use one row per sample and one column per feature. Put reference spectra in X and new spectra in X_target.
 
-**JavaScript / WASM (source-verified):** [`PCAMonitor.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3241).
+**JavaScript / WASM (source-verified):** [`PCAMonitor.run(X, undefined, { XTarget: X_target })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3286).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

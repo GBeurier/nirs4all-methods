@@ -689,7 +689,8 @@ const std::set<std::string> kStatisticsRoles = {
     "diagnostics.cluster_jaccard_matrix", "diagnostics.correlation_test",
     "diagnostics.energy_distance", "diagnostics.factor_association_exact",
     "diagnostics.group_means", "diagnostics.hdbscan", "diagnostics.holm_adjust",
-    "diagnostics.linear_sum_assignment", "diagnostics.paired_bootstrap", "diagnostics.pca_monitor",
+    "diagnostics.model_comparison", "diagnostics.linear_sum_assignment",
+    "diagnostics.paired_bootstrap", "diagnostics.pca_monitor",
     "diagnostics.permanova",
     "diagnostics.preflight_pca", "diagnostics.preflight_repeatability", "diagnostics.preflight_snv",
     "diagnostics.preflight_noise_proxy", "diagnostics.preflight_factor_association",
@@ -1338,7 +1339,7 @@ void conformance(n4m_context_t* ctx, const Inputs& inputs, int32_t index, int32_
     // Seeds are parameters: a non-default one must reach the kernel.
     if (role == N4M_ROLE_AUGMENTER) CHECK(has_param(params, "seed"));
     if (has_param(params, "seed")) CHECK(n4m_params_set_int(params, "seed", 7) == N4M_OK);
-    // Drawn temperature / water-activity deltas instead of the no-op defaults.
+    // Exercise the random temperature and water-activity ranges.
     if (current_ == "augmentation.environmental.temperature") {
         CHECK(n4m_params_set_bool(params, "use_temp_range", 1) == N4M_OK);
     }

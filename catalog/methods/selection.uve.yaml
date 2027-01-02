@@ -42,6 +42,14 @@ parity:
       output: "Real and artificial reliability, cutoff, raw support and completed support in package order."
       metric: "Exact selection and order; numeric atol 1e-12 plus rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_mc_uve_plsvarsel_reference.py:test_mc_uve_plsvarsel_live_reference"
+    - id: "cai_li_shao_2008_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "Cai et al. https://doi.org/10.1016/j.chemolab.2007.10.001 and scikit-learn 1.9.1 PLSRegression"
+      scenario: "Ten shared permutations of 24 calibration rows and six untouched assessment rows, one component."
+      output: "Stability scores, prefix RMSE and selected columns"
+      metric: "Zero support differences. Relative tolerance 1e-7 for coefficient reliability and prefix errors."
+      test: "bindings/python/tests/test_restore.py:test_paper_uve"
 bench:
   bench_id: "selection.uve"
   registry_entry: null
@@ -69,8 +77,9 @@ notes: |
   Monte Carlo resampling takes
   one column-major noise record followed by n_runs row permutations. Both raw and
   completed supports and the stability scores are compared with plsVarSel 0.10.0.
-  No published implementation has been verified for the Centner profile. Cai et al.'s
-  noise-free Monte Carlo reliability is already exposed by selection.stability.
+  The cai_li_shao_2008 preset ranks without artificial columns and selects the prefix on
+  rows reserved before the calibration resamples. selection.stability also exposes coefficient
+  reliability without the prefix assessment step.
 c_surface:
   - "n4m_feature_selection_uve_select_v2"
   - "n4m_feature_selection_uve_select"
@@ -90,6 +99,9 @@ estimator:
     - "real_stability_scores"
     - "noise_stability_scores"
     - "noise_threshold"
+    - "ranking"
+    - "assessment_rmse"
+    - "assessment_indices"
   params:
     - name: "n_components"
       type: "int"
@@ -124,13 +136,13 @@ estimator:
       min: 0
     - name: "resampling"
       type: "enum"
-      choices: "[plan, monte_carlo]"
+      choices: "[plan, monte_carlo, cai_li_shao_2008]"
       default: "plan"
       elided: true
     - name: "n_runs"
       active_when:
         parameter: "resampling"
-        values: "[monte_carlo]"
+        values: "[monte_carlo, cai_li_shao_2008]"
       type: "int"
       default: 3
       min: 2
@@ -138,7 +150,7 @@ estimator:
     - name: "ratio"
       active_when:
         parameter: "resampling"
-        values: "[monte_carlo]"
+        values: "[monte_carlo, cai_li_shao_2008]"
       type: "double"
       default: 0.75
       min: 0.0
@@ -165,11 +177,24 @@ estimator:
       default: -1.0
       min: -1
       max: 100
+    - name: "assessment_fraction"
+      type: "double"
+      default: 0.2
+      min: 0.0
+      max: 1.0
+      elided: true
+      active_when:
+        parameter: "resampling"
+        values: "[cai_li_shao_2008]"
   presets:
     - id: "plsvarsel"
       reference: "plsVarSel 0.10.0 mcuve_pls"
       fixed: "[resampling=monte_carlo]"
       defaults: "[noise_scale=1.0, small_support_fallback=true]"
+    - id: "cai_li_shao_2008"
+      reference: "Cai, Li and Shao (2008), Monte Carlo uninformative variable elimination"
+      fixed: "[resampling=cai_li_shao_2008]"
+      defaults: "[ratio=0.5, n_runs=100]"
 fq_name: "n4m.feature_selection.wrapper.uve"
 leaf: "uve"
 legacy_ids:

@@ -56,7 +56,7 @@ Comparison with sklearn PLSRegression + GaussianProcessRegressor.
 
 **C ABI:** [`n4m_estimators_gpr_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L311). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`GPRPLS(*, n_components=2, length_scale=1, noise_level=0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5515).
+**Python (source-verified):** [`GPRPLS(*, n_components=2, length_scale=1, noise_level=0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5600).
 
 ```python
 from n4m.roles import GPRPLS
@@ -68,7 +68,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_gpr_pls(n_components = 2L, length_scale = 1.0, noise_level = 0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1493).
+**R (source-verified):** [`n4m_gpr_pls(n_components = 2L, length_scale = 1.0, noise_level = 0.001)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1501).
 
 ```r
 library(n4m)
@@ -92,7 +92,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`GPRPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5925).
+**JavaScript / WASM (source-verified):** [`GPRPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5988).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

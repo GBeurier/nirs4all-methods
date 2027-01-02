@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 //
-// libPLS 1.95 carspls(X, y, A, fold, method, num, selectLV, 1, order):
+// Li et al. (2009), Fig. 3: fit on the incoming set and validate the draw.
+// The separate compatibility path below follows libPLS 1.95 carspls(X, y, A, fold, method, num, selectLV, 1, order):
 //   A = min(m, p, A); Q = floor(0.9 m); b = log(p / 2) / (num - 1),
 //   a = exp(b); Vsel = all variables. For run i = 1..num:
 //     Monte Carlo sampling: perm = randperm(m), calibration rows perm(1:Q);
@@ -61,7 +62,7 @@ n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
             return N4M_ERR_INVALID_ARGUMENT;
         }
         const Index A = std::min({m, p, static_cast<Index>(params.n_components)});
-        const bool endpoints = params.final_ratio != 0.0 || params.initial_ratio != 1.0;
+        const bool endpoints = !params.libpls_chain || params.final_ratio != 0.0 || params.initial_ratio != 1.0;
         const double end = params.final_ratio > 0.0 ? params.final_ratio : 2.0 / static_cast<double>(p);
         if (end > params.initial_ratio || params.initial_ratio > 1.0) {
             ctx.set_error("CARS variable fractions require 0 < end <= start <= 1");
@@ -74,6 +75,7 @@ n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
         const auto runs = static_cast<std::size_t>(params.n_runs);
         std::vector<std::vector<double>> W(runs, std::vector<double>(static_cast<std::size_t>(p), 0.0));
         std::vector<double> ratio(runs);
+        std::vector<std::vector<Index>> subsets(runs);
         for (std::size_t it = 0; it < runs; ++it) {
             std::vector<Index> perm;
             st = draws.permutation(ctx, "Monte Carlo sampling (randperm(m))", n_rows, perm);
@@ -118,13 +120,17 @@ n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
                 picks.assign(1, 0);
             }
             vsel = std::move(picks);
+            if (params.libpls_chain) {
+                for (Index j = 0; j < p; ++j) {
+                    if (w[static_cast<std::size_t>(j)] != 0.0) subsets[it].push_back(j);
+                }
+            } else {
+                subsets[it] = vsel;
+            }
         }
         std::vector<double> rmsecv(runs), lv(runs);
         for (std::size_t it = 0; it < runs; ++it) {
-            std::vector<Index> cols;
-            for (Index j = 0; j < p; ++j) {
-                if (W[it][static_cast<std::size_t>(j)] != 0.0) cols.push_back(j);
-            }
+            const auto& cols = subsets[it];
             if (cols.empty()) {
                 rmsecv[it] = std::numeric_limits<double>::infinity();
                 lv[it] = 0.0;
@@ -148,10 +154,7 @@ n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
             ctx.set_error("CARS found no run with a nonzero PLS coefficient");
             return N4M_ERR_NUMERICAL_FAILURE;
         }
-        std::vector<std::int64_t> selected;
-        for (Index j = 0; j < p; ++j) {
-            if (W[static_cast<std::size_t>(best)][static_cast<std::size_t>(j)] != 0.0) selected.push_back(j);
-        }
+        auto selected = subsets[static_cast<std::size_t>(best)];
         std::vector<double> wflat;
         for (const auto& w : W) wflat.insert(wflat.end(), w.begin(), w.end());
         out = MethodResult{};

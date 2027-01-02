@@ -6,7 +6,7 @@ _Namespace_: **`n4m.transform.signal_conversion`** · _Fully-qualified_: `n4m.tr
 
 **C ABI:** [`n4m_transform_signal_type_detector`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L76). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SignalTypeDetector(*, confidence_threshold=0.7, wavelength_unit='nm', include_reason=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9732).
+**Python (source-verified):** [`SignalTypeDetector(*, confidence_threshold=0.7, wavelength_unit='nm', include_reason=False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10356).
 
 ```python
 from n4m.roles import SignalTypeDetector
@@ -16,7 +16,7 @@ result = SignalTypeDetector().run(X)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_signal_type_detector(confidence_threshold = 0.7, wavelength_unit = "nm", include_reason = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2255).
+**R (source-verified):** [`n4m_signal_type_detector(confidence_threshold = 0.7, wavelength_unit = "nm", include_reason = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2263).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('utilities.signal_type_detector', X);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`SignalTypeDetector.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10518).
+**JavaScript / WASM (source-verified):** [`SignalTypeDetector.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10593).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

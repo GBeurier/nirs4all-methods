@@ -328,7 +328,29 @@ n4m_status_t select_by_mcuve(Context& ctx, const n4m_matrix_view_t& Xv,
             ctx.set_error("MC-UVE ratio must be in (0, 1]");
             return N4M_ERR_INVALID_ARGUMENT;
         }
-        const auto K = static_cast<Index>(std::floor(static_cast<double>(m) * params.ratio));
+        std::vector<Index> held;
+        selpls::Matrix assessment_x, assessment_y;
+        if (params.assessment_fraction > 0) {
+            const auto count = static_cast<Index>(std::ceil(static_cast<double>(m) * params.assessment_fraction));
+            if (count < 1 || count >= m || params.ratio == 1) {
+                ctx.set_error("Cai MC-UVE needs separate assessment rows and proper calibration subsets");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+            std::vector<Index> rows;
+            st = draws.permutation(ctx, "Cai assessment split", static_cast<std::size_t>(m), rows);
+            if (st != N4M_OK) return st;
+            held.assign(rows.end() - count, rows.end());
+            rows.resize(rows.size() - held.size());
+            assessment_x = selpls::select_rows(X, held);
+            assessment_y = selpls::select_rows(Y, held);
+            X = selpls::select_rows(X, rows);
+            Y = selpls::select_rows(Y, rows);
+        }
+        const auto K = static_cast<Index>(std::floor(static_cast<double>(X.rows) * params.ratio));
+        if (!held.empty() && K <= params.n_components) {
+            ctx.set_error("Cai MC-UVE needs more sampled calibration rows than components");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
         if (params.n_components < 1 || params.n_runs < 2 || params.top_k < 1 ||
             params.top_k > p || K < 2) {
             ctx.set_error("MC-UVE needs n_components >= 1, n_runs >= 2, top_k in [1, p] and "
@@ -336,15 +358,15 @@ n4m_status_t select_by_mcuve(Context& ctx, const n4m_matrix_view_t& Xv,
             return N4M_ERR_INVALID_ARGUMENT;
         }
         const Index A = std::min<Index>({m, p, params.n_components});
-        std::vector<double> y(static_cast<std::size_t>(m));
-        for (Index i = 0; i < m; ++i) y[static_cast<std::size_t>(i)] = Y.at(i, 0);
+        std::vector<double> y(static_cast<std::size_t>(X.rows));
+        for (Index i = 0; i < X.rows; ++i) y[static_cast<std::size_t>(i)] = Y.at(i, 0);
         const auto N = static_cast<std::size_t>(params.n_runs);
         const auto P = static_cast<std::size_t>(p);
         std::vector<double> C(N * P, 0.0);
         std::vector<Index> perm;
         for (std::size_t g = 0; g < N; ++g) {
             st = draws.permutation(ctx, "calibration rows (randperm(m))",
-                                   static_cast<std::size_t>(m), perm);
+                                   static_cast<std::size_t>(X.rows), perm);
             if (st != N4M_OK) return st;
             const std::vector<Index> cal(perm.begin(), perm.begin() + K);
             std::vector<double> ycal(static_cast<std::size_t>(K));
@@ -378,6 +400,33 @@ n4m_status_t select_by_mcuve(Context& ctx, const n4m_matrix_view_t& Xv,
         const std::vector<Index> rank = order_desc_nan_last(magnitude);
         std::vector<std::int64_t> selected(rank.begin(), rank.begin() + params.top_k);
         out = MethodResult{};
+        if (!held.empty()) {
+            // The held rows enter only this error curve, never the coefficient ranking.
+            std::vector<double> errors;
+            for (Index width = params.top_k; width <= p; ++width) {
+                const std::vector<Index> cols(rank.begin(), rank.begin() + width);
+                const auto fit = selpls::rmsecv_pls_fit(selpls::select_columns(X, cols), y, A,
+                                                        params.pretreatment);
+                const auto& beta = fit.regcoef_original;
+                double ss = 0;
+                for (Index i = 0; i < assessment_x.rows; ++i) {
+                    double error = beta.back() - assessment_y.at(i, 0);
+                    for (std::size_t j = 0; j < cols.size(); ++j)
+                        error += beta[j] * assessment_x.at(i, cols[j]);
+                    ss += error * error;
+                }
+                errors.push_back(std::sqrt(ss / static_cast<double>(held.size())));
+            }
+            const auto best = params.top_k + selpls::which_min(errors);
+            selected.assign(rank.begin(), rank.begin() + best);
+            out.set_scalar("selected_count", static_cast<double>(best));
+            out.set_double_matrix("assessment_rmse", errors, 1, p - params.top_k + 1);
+            out.set_double_matrix("real_stability_scores", magnitude, 1, p);
+            out.set_int64_vector("ranking", rank);
+            out.set_int64_vector("assessment_indices", held);
+            out.set_int64_vector("selected_indices", std::move(selected));
+            return N4M_OK;
+        }
         out.set_double_matrix("reliability_index", ri, 1, p);
         out.set_double_matrix("mean_coefficients", mean, 1, p);
         out.set_double_matrix("std_coefficients", sd, 1, p);

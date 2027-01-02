@@ -56,7 +56,7 @@ estimator:
   params:
     - name: "temperature_delta"
       type: "double"
-      default: 0.0
+      default: 5.0
     - name: "use_temp_range"
       type: "bool"
       default: false

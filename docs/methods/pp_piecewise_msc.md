@@ -19,7 +19,7 @@ Correct local baseline and gain shifts separately across contiguous blocks of wa
 
 **C ABI:** [`n4m_transform_piecewise_msc_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L292) · [`n4m_transform_piecewise_msc_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L295) · [`n4m_transform_piecewise_msc_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L297) · [`n4m_transform_piecewise_msc_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L302) · [`n4m_transform_piecewise_msc_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L299). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`PiecewiseMSC(*, window_size=32, reference=(), eps=1e-12, segments=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7002).
+**Python (source-verified):** [`PiecewiseMSC(*, window_size=32, reference=(), eps=1e-12, segments=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7087).
 
 ```python
 from n4m.roles import PiecewiseMSC
@@ -31,7 +31,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_piecewise_msc(window_size = 32L, reference = c(), eps = 1e-12, segments = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1811).
+**R (source-verified):** [`n4m_piecewise_msc(window_size = 32L, reference = c(), eps = 1e-12, segments = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1819).
 
 ```r
 library(n4m)
@@ -55,7 +55,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`PiecewiseMSC.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7631).
+**JavaScript / WASM (source-verified):** [`PiecewiseMSC.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7694).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

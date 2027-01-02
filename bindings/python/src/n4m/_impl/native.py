@@ -57,7 +57,19 @@ _GAUSSIAN_MODES = {
     3: 3,
     4: 4,
 }
-_WAVELET_FAMILIES = {"haar": 0, "db4": 1, "sym4": 2, "coif1": 3, "db2": 4, 4: 4, 0: 0, 1: 1, 2: 2, 3: 3}
+
+
+def _wavelet_family(value: str | int) -> int:
+    from ..roles import Wavelet
+
+    names = Wavelet._enum_choices["family"]
+    if isinstance(value, str) and value in names:
+        return names.index(value)
+    if isinstance(value, (int, np.integer)) and 0 <= value < len(names):
+        return int(value)
+    raise ValueError(f"Unknown wavelet family: {value!r}")
+
+
 _WAVELET_BOUNDARIES = {"periodization": 0, "symmetric": 1, "zero": 2, "reflect": 3, 3: 3, 0: 0, 1: 1, 2: 2}
 _WAVELET_THRESHOLDS = {"soft": 0, "hard": 1, 0: 0, 1: 1}
 _WAVELET_NOISE = {"median": 0, "std": 1, 0: 0, 1: 1}
@@ -9503,7 +9515,7 @@ def wavelet(X, family: str | int = "haar", mode: str | int = "periodization"):
     X_arr = as_f64_2d(X)
     handle = _create(
         "n4m_transform_wavelet",
-        ctypes.c_int(_enum(_WAVELET_FAMILIES, family, "family")),
+        ctypes.c_int(_wavelet_family(family)),
         ctypes.c_int(_enum(_WAVELET_BOUNDARIES, mode, "mode")),
     )
     try:
@@ -9560,7 +9572,7 @@ def wavelet_denoise(
     return transform(
         "n4m_transform_wavelet_denoise",
         X,
-        ctypes.c_int(_enum(_WAVELET_FAMILIES, family, "family")),
+        ctypes.c_int(_wavelet_family(family)),
         ctypes.c_int(_enum(_WAVELET_BOUNDARIES, mode, "mode")),
         ctypes.c_int32(level),
         ctypes.c_int(_enum(_WAVELET_THRESHOLDS, threshold_mode, "threshold_mode")),
@@ -9578,7 +9590,7 @@ def wavelet_features(
     X_arr = as_f64_2d(X)
     handle = _create_ex(
         "n4m_transform_wavelet_features",
-        ctypes.c_int(_enum(_WAVELET_FAMILIES, family, "family")),
+        ctypes.c_int(_wavelet_family(family)),
         ctypes.c_int(_enum(_WAVELET_BOUNDARIES, mode, "mode")),
         ctypes.c_int32(max_level),
         ctypes.c_int(_enum(_WAVELET_FEATURE_ENTROPY, entropy, "entropy")),
@@ -9614,7 +9626,7 @@ def _wavelet_projection(
     X_arr = as_f64_2d(X)
     handle = _create(
         prefix,
-        ctypes.c_int(_enum(_WAVELET_FAMILIES, family, "family")),
+        ctypes.c_int(_wavelet_family(family)),
         ctypes.c_int(_enum(_WAVELET_BOUNDARIES, mode, "mode")),
         ctypes.c_int32(max_level),
         ctypes.c_double(n_components),

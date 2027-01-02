@@ -18,7 +18,7 @@ predictions = model.predict(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_robust_hpo(profile = "compact", cv = 5L, heads = "ridge_pls")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L719).
+**R (source-verified):** [`n4m_robust_hpo(profile = "compact", cv = 5L, heads = "ridge_pls")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L721).
 
 ```r
 library(n4m)
@@ -76,7 +76,7 @@ let predictions = model.predict(&ctx, x_new)?;
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses. Keep the same column order for new samples in x_new.
 
-**Python function:** [`aom_robust_hpo(X, y, *, profile: str | int = 'compact', cv: int = 5, heads=('ridge', 'pls'))`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L9023). Import it with `from n4m.model_selection.aom_search import aom_robust_hpo`. It has the parameters of this signature and not those of the table.
+**Python function:** [`aom_robust_hpo(X, y, *, profile: str | int = 'compact', cv: int = 5, heads=('ridge', 'pls'))`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L9035). Import it with `from n4m.model_selection.aom_search import aom_robust_hpo`. It has the parameters of this signature and not those of the table.
 
 ### Parameters
 

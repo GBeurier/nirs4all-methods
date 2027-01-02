@@ -62,9 +62,9 @@ def test_irregular_drift():
         x, axis=w[::-1]
     )
     np.testing.assert_allclose(falling, result[:, ::-1])
-    result = roles.BatchEffect(slope_std=1, seed=8, variation_scope="batch").augment(
-        x, axis=w
-    )
+    result = roles.BatchEffect(
+        offset_std=0, gain_std=0, slope_std=1, seed=8, variation_scope="batch"
+    ).augment(x, axis=w)
     np.testing.assert_allclose(
         result,
         x + np.random.default_rng(8).standard_normal(2)[1] * (w - w.mean()) / np.ptp(w),

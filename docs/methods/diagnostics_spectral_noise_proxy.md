@@ -6,7 +6,7 @@ _Namespace_: **`n4m.diagnostics`** · _Fully-qualified_: `n4m.diagnostics.spectr
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`SpectralNoiseProxy(*, valid_mask=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3441).
+**Python (source-verified):** [`SpectralNoiseProxy(*, valid_mask=())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3508).
 
 ```python
 from n4m.roles import SpectralNoiseProxy
@@ -16,7 +16,7 @@ result = SpectralNoiseProxy().run(X)
 
 Use one sample per row.
 
-**R (source-verified):** [`n4m_spectral_noise_proxy(valid_mask = c())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1139).
+**R (source-verified):** [`n4m_spectral_noise_proxy(valid_mask = c())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1147).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.spectral_noise_proxy', X);
 
 Use one row per sample and one column per feature.
 
-**JavaScript / WASM (source-verified):** [`SpectralNoiseProxy.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3663).
+**JavaScript / WASM (source-verified):** [`SpectralNoiseProxy.run(X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3708).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

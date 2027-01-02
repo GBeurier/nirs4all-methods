@@ -29,6 +29,14 @@ parity:
       output: "Held-out scores for the positive class and labels."
       metric: "Absolute tolerance 1e-12 and relative tolerance 1e-10 on scores, exact labels."
       test: "bindings/python/tests/test_indicator_heads.py:test_ropls"
+    - id: "caret_probabilities_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "caret 6.0-94 plsda, pls 2.8-5 and klaR 1.7-4, R 4.3.3"
+      scenario: "Three classes, no scaling, one component, 14 independent query rows with softmax and Bayes."
+      output: "Class probabilities"
+      metric: "Maximum absolute errors 5.56e-16 for softmax and 1.03e-15 for Bayes."
+      test: "bindings/python/tests/test_restore.py:test_caret_and_r"
 bench:
   bench_id: "models.classification.pls_da"
   registry_entry: null
@@ -67,6 +75,11 @@ estimator:
       type: "bool"
       default: true
       recorded: true
+    - name: "probability"
+      type: "enum"
+      default: "softmax"
+      elided: true
+      choices: "[softmax, bayes]"
 fq_name: "n4m.estimators.classification.pls_da"
 leaf: "pls_da"
 legacy_ids:

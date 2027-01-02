@@ -4,28 +4,7 @@
  * wavelets preprocessing operators (Wavelet, Haar, WaveletDenoise,
  * WaveletFeatures, WaveletPCA, WaveletSVD).
  *
- * The v1 surface supports four wavelet families:
- *
- *   - haar  : order-2 filter, the canonical Daubechies-1 wavelet.
- *   - db4   : Daubechies-4, order-8 orthogonal wavelet.
- *   - sym4  : Symlet-4, order-8 near-symmetric orthogonal wavelet.
- *   - coif1 : Coiflet-1, order-6 orthogonal wavelet.
- *
- * Filter bank coefficients are vendored from PyWavelets 1.6.0 to give
- * exact bit-equality with the frozen NumPy reference under
- * ``parity/python_generator/src/n4m_parity_wavelets_ref/``.
- *
- * Three boundary modes are supported in v1:
- *
- *   - periodization : signal treated as periodic, output length is
- *                     ceil(n / 2).  Matches pywt mode='periodization'.
- *   - symmetric     : "edge-repeat" reflection (PyWavelets ``symmetric``),
- *                     output length floor((n + L - 1) / 2).
- *   - zero          : pad with zeros, output length floor((n + L - 1) / 2).
- *
- * The longer ``reflect``, ``antisymmetric`` and ``smooth`` PyWavelets modes
- * are intentionally deferred to a later phase; they are not required by
- * any nirs4all-tier example.
+ * Discrete PyWavelets banks, with periodization, symmetric, reflect and zero modes.
  *
  * Pure C, no dependencies.  INTERNAL: never exposed by the public ABI.
  */
@@ -40,13 +19,14 @@
 extern "C" {
 #endif
 
-/* Wavelet family identifiers — v1 supports the four families listed above. */
+/* Wavelet family identifiers. */
 typedef enum n4m_wavelet_family_t {
     N4M_WAVELET_HAAR  = 0,
     N4M_WAVELET_DB4   = 1,
     N4M_WAVELET_SYM4  = 2,
     N4M_WAVELET_COIF1 = 3,
-    N4M_WAVELET_DB2   = 4
+    N4M_WAVELET_DB2   = 4,
+    N4M_WAVELET_LAST = 105
 } n4m_wavelet_family_t;
 
 /* Boundary modes — v1 subset of the PyWavelets modes. */
@@ -57,10 +37,7 @@ typedef enum n4m_wavelet_mode_t {
     N4M_WAVELET_MODE_REFLECT       = 3
 } n4m_wavelet_mode_t;
 
-/* Maximum supported filter length across the v1 families. db4 and sym4 are
- * length 8, coif1 is length 6, haar is length 2.  16 leaves a comfortable
- * margin for stack-allocated working buffers. */
-#define N4M_WAVELET_MAX_FILTER 16
+#define N4M_WAVELET_MAX_FILTER 102
 
 /* Resolve a wavelet family name (e.g. "haar", "db4", "sym4", "coif1") to
  * the corresponding enum value.  Returns 0 on success and writes the

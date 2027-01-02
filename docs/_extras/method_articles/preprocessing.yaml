@@ -745,8 +745,8 @@ preprocessing.resampling.crop:
     the result has shape $n \times (b-a)$ and entries $Y_{ik}=X_{i,a+k}$
     for $0 \leq k < b-a$. The output axis uses the same slice.
   parameters:
-    end: Exclusive upper index. Use -1 to include the last channel. Values beyond the width also include the last channel.
-    start: Initial channel boundary of the retained wavelength interval.
+    end: Exclusive upper index. Omit it to keep the last channel. In the five role APIs, −1 excludes that channel. The low-level C create function retains its historical −1 sentinel.
+    start: Inclusive lower index. Add the width to each negative bound, then clamp both bounds to the interval from zero to the width. Empty slices fail.
   validation: >-
     Tests covered shorter slices, oversized endpoints and slices through the final channel.
 
@@ -1811,7 +1811,7 @@ preprocessing.wavelets.wavelet:
     band first and the detail band second.
   quantitative: true
   parameters:
-    family: Filter family. The db2 filter is the four-tap Daubechies wavelet with two vanishing moments.
+    family: Choose haar, db1–db38, sym2–sym20, coif1–coif17, any discrete bior or rbio pair, or dmey. All 106 banks use [PyWavelets](https://pywavelets.readthedocs.io/en/latest/ref/wavelets.html) coefficients under its MIT license. The discrete Meyer approximation has a small reconstruction error even without thresholding.
     mode: Boundary extension. Reflect mirrors about the endpoint sample while symmetric repeats it.
 
 preprocessing.wavelets.wavelet_denoise:
@@ -1836,7 +1836,7 @@ preprocessing.wavelets.wavelet_denoise:
     mode: Boundary extension. Reflect mirrors about the endpoint sample while symmetric repeats it.
     level: Number of decomposition stages, subject to the available input width and filter length.
     threshold_mode: Softly shrink detail coefficients toward zero or apply a hard cutoff.
-    family: Filter family. The db2 filter is the four-tap Daubechies wavelet with two vanishing moments.
+    family: Choose haar, db1–db38, sym2–sym20, coif1–coif17, any discrete bior or rbio pair, or dmey. All 106 banks use [PyWavelets](https://pywavelets.readthedocs.io/en/latest/ref/wavelets.html) coefficients under its MIT license. The discrete Meyer approximation has a small reconstruction error even without thresholding.
   references: >-
     Donoho, D. L. & Johnstone, I. M. (1994). Ideal spatial adaptation by wavelet shrinkage.
     Biometrika 81(3), 425–455. https://doi.org/10.1093/biomet/81.3.425
@@ -1859,7 +1859,7 @@ preprocessing.wavelets.wavelet_features:
   quantitative: true
   parameters:
     n_coeffs_per_level: Append this many signed coefficients by decreasing magnitude to each band summary. Zero padding fills short bands.
-    family: Filter family. The db2 filter is the four-tap Daubechies wavelet with two vanishing moments.
+    family: Choose haar, db1–db38, sym2–sym20, coif1–coif17, any discrete bior or rbio pair, or dmey. All 106 banks use [PyWavelets](https://pywavelets.readthedocs.io/en/latest/ref/wavelets.html) coefficients under its MIT license. The discrete Meyer approximation has a small reconstruction error even without thresholding.
     entropy: Entropy is emitted for every band. Choose normalized-energy entropy or ten-bin histogram entropy.
     mode: Boundary extension. Reflect mirrors about the endpoint sample while symmetric repeats it.
     max_level: Maximum number of wavelet decomposition stages to retain, subject to filter and data width.
@@ -1884,7 +1884,7 @@ preprocessing.wavelets.wavelet_pca:
     whiten: Rescale scores by the inverse training sample standard deviation. Unresolved directions are refused.
     per_level: Fit each band separately. Each count is capped at the smaller of the band width and the number of training rows minus one.
     n_components: At least 1 selects a count, rounded down and capped at the smaller matrix dimension. Values strictly between 0 and 1 select a fraction of the variance. Zero is invalid. With `per_level=True` use a positive integer.
-    family: Filter family. The db2 filter is the four-tap Daubechies wavelet with two vanishing moments.
+    family: Choose haar, db1–db38, sym2–sym20, coif1–coif17, any discrete bior or rbio pair, or dmey. All 106 banks use [PyWavelets](https://pywavelets.readthedocs.io/en/latest/ref/wavelets.html) coefficients under its MIT license. The discrete Meyer approximation has a small reconstruction error even without thresholding.
     mode: Boundary extension. Reflect mirrors about the endpoint sample while symmetric repeats it.
     max_level: Maximum number of wavelet decomposition stages to retain, subject to filter and data width.
   validation: >-
@@ -1907,7 +1907,7 @@ preprocessing.wavelets.wavelet_svd:
   parameters:
     per_level: Fit each band separately. Each count is capped at the smaller of the band width and the number of training rows.
     n_components: At least 1 selects a count, rounded down and capped at the smaller matrix dimension. Values strictly between 0 and 1 select a fraction of the sum of squared singular values. Zero is invalid. With `per_level=True` use a positive integer.
-    family: Filter family. The db2 filter is the four-tap Daubechies wavelet with two vanishing moments.
+    family: Choose haar, db1–db38, sym2–sym20, coif1–coif17, any discrete bior or rbio pair, or dmey. All 106 banks use [PyWavelets](https://pywavelets.readthedocs.io/en/latest/ref/wavelets.html) coefficients under its MIT license. The discrete Meyer approximation has a small reconstruction error even without thresholding.
     mode: Boundary extension. Reflect mirrors about the endpoint sample while symmetric repeats it.
     max_level: Maximum number of wavelet decomposition stages to retain, subject to filter and data width.
   validation: >-

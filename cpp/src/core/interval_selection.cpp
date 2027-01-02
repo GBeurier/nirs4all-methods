@@ -283,7 +283,7 @@ n4m_status_t score_stepwise_interval(Context& ctx, Config cfg, const selpls::Mat
     cfg.solver = N4M_SOLVER_SIMPLS;
     cfg.deflation = N4M_DEFLATION_REGRESSION;
     cfg.center_x = cfg.center_y = 1;
-    cfg.scale_x = cfg.scale_y = 0;
+    cfg.scale_y = 0;
     std::vector<double> prev_rmse(static_cast<std::size_t>(y.cols));
     const auto first = options.fixed_rank ? static_cast<std::int32_t>(max_components) : 1;
     for (std::int32_t k = first; k <= max_components; ++k) {

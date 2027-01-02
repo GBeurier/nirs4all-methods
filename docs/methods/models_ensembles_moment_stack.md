@@ -6,7 +6,7 @@ _Namespace_: **`n4m.ensemble`** · _Fully-qualified_: `n4m.ensemble.moment_stack
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`moment_stack(X, y, **kwargs)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8915).
+**Python (source-verified):** [`moment_stack(X, y, **kwargs)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8927).
 
 ```python
 from n4m.ensemble import moment_stack

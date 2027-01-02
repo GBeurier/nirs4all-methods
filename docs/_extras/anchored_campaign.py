@@ -193,6 +193,7 @@ HEADLINE_OUTPUTS = {
     "diagnostics.hdbscan": "Maximum scaled numerical difference",
     "diagnostics.linear_sum_assignment": "assignment_columns",
     "diagnostics.local_density": "lof",
+    "diagnostics.model_comparison": "p_value",
     "diagnostics.model_selection": "mean_rmse",
     "diagnostics.pca_monitor": "monitored_q",
     "diagnostics.pca_reference_qc": "q",

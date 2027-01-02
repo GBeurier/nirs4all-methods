@@ -17,7 +17,7 @@ Express diffuse reflectance as the Kubelka–Munk absorption-to-scattering funct
 
 **C ABI:** [`n4m_transform_kubelka_munk_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L55) · [`n4m_transform_kubelka_munk_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L57) · [`n4m_transform_kubelka_munk_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L59). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`KubelkaMunk(*, is_percent=False, epsilon=1e-10)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7325).
+**Python (source-verified):** [`KubelkaMunk(*, is_percent=False, epsilon=1e-10)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7410).
 
 ```python
 from n4m.roles import KubelkaMunk
@@ -29,7 +29,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_kubelka_munk(is_percent = FALSE, epsilon = 1e-10)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1871).
+**R (source-verified):** [`n4m_kubelka_munk(is_percent = FALSE, epsilon = 1e-10)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1879).
 
 ```r
 library(n4m)
@@ -53,7 +53,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`KubelkaMunk.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L7969).
+**JavaScript / WASM (source-verified):** [`KubelkaMunk.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8032).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

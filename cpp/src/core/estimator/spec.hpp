@@ -247,6 +247,8 @@ class Adapter {
     // Capabilities of the fitted state (N4M_CAP_*). Stable per adapter class
     // except for data-dependent flags such as RETAINS_TRAINING_ROWS.
     virtual std::uint64_t capabilities() const noexcept = 0;
+    // Derived outputs can become available without changing the saved model.
+    virtual std::uint64_t state_capabilities() const noexcept { return capabilities(); }
     virtual n4m_status_t fit(n4m_context_t* ctx, const Params& params,
                              const FitInputs& inputs) = 0;
     virtual std::int64_t n_features_in() const noexcept = 0;

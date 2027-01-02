@@ -18,7 +18,7 @@ Align corresponding spectral bands while preserving continuity across adjacent s
 
 **C ABI:** [`n4m_transform_cow_align_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L50) · [`n4m_transform_cow_align_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L53) · [`n4m_transform_cow_align_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L54) · [`n4m_transform_cow_align_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L59) · [`n4m_transform_cow_align_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/alignment.h#L56). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`CorrelationOptimizedWarping(*, reference=(), interval_size=32, max_shift=5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5793).
+**Python (source-verified):** [`CorrelationOptimizedWarping(*, reference=(), interval_size=32, max_shift=5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5878).
 
 ```python
 from n4m.roles import CorrelationOptimizedWarping
@@ -30,7 +30,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. The default interval spans 32 channel spacings. Supply at least 33 channels. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_cow_align(reference = c(), interval_size = 32L, max_shift = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1541).
+**R (source-verified):** [`n4m_cow_align(reference = c(), interval_size = 32L, max_shift = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1549).
 
 ```r
 library(n4m)
@@ -55,7 +55,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order.
 
-**JavaScript / WASM (source-verified):** [`CorrelationOptimizedWarping.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6218).
+**JavaScript / WASM (source-verified):** [`CorrelationOptimizedWarping.fit(X_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L6281).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

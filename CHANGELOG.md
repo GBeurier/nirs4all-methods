@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+- Temperature, batch effect and dead band now perturb absorbance spectra by default. Explicit zero effects still copy the input.
+- PLS-DA and OPLS-DA expose softmax and kernel Bayes probabilities, and PLS-LDA exposes Gaussian posteriors, including in pipelines.
+- All 106 discrete PyWavelets banks are available. Negative crop bounds count from the end in role APIs: `end=-1` leaves out the last column, and omitting `end` keeps it.
+- Python splitters ignore unused targets and groups. Use `x_only=True` for SPXY folds without response distances.
+- Kennard–Stone and SPXY support variance-based PCA, Mahalanobis, correlation and Chebyshev distances. They refuse Mahalanobis on `n - 1` components, where all rows are equally distant.
+- `LinearRidgeGrid` gives the scale 1 to constant columns whose mean is rounded, such as 0.1.
+- Model comparison adds paired and corrected t, Wilcoxon, McNemar, Friedman, Iman–Davenport, Nemenyi and Holm tests.
+- CARS now scores each new draw as in Li et al. Use `libpls_1_95` to replay the prior chain with libPLS coefficients.
+- UVE can select by Monte Carlo stability on held-out rows. Interval selectors can standardize columns within folds and at refit.
+
 Gaussian mixed models now accept labelled formulas in five languages, with adjusted means, contrasts, variance functions and prediction errors for exact GBLUP and RKHS fits.
 
 The selector and regressor roles now offer marker quality control, LD pruning, GBLUP and Gaussian RKHS genomic prediction in all five languages.

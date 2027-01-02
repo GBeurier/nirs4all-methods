@@ -83,6 +83,7 @@ PROCEDURE_X = {
     "diagnostics.correlation_test": "x_predictions",
     "diagnostics.holm_adjust": "x_probabilities",
     "diagnostics.paired_bootstrap": "x_paired_scores",
+    "diagnostics.model_comparison": "x_paired_scores",
     "diagnostics.regression_metrics": "x_predictions",
     "diagnostics.regression_scores": "x_predictions",
     "model_selection.normalize_loss": "x_losses",
@@ -176,7 +177,7 @@ def fit_inputs(cls, X_target):
 def procedure_case(cls, data: dict) -> dict:
     """Default-parameter run of a procedure on the fixture data."""
     method_id = cls._method_id
-    need = cls.input_requirements()
+    need = cls(**qualification_params(cls)).fit_input_requirements()
     names = [name for name in INPUT_DATA if need[name] == "required"]
     x_name = PROCEDURE_X.get(method_id, "x_train")
     X = np.asarray(data[x_name])

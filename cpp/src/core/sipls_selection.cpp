@@ -199,7 +199,7 @@ n4m_status_t select_by_sipls(Context& ctx,
             const segment_pls::FirstMinimum fit = segment_pls::first_local_minimum(
                 segment_pls::pls_val_rmse(
                     selpls::select_columns(x, segment_pls::interval_columns(intervals, combination)),
-                    y, lv, segments));
+                    y, lv, segments, cfg.scale_x != 0));
             const double rmse = fit.rmse;
             out.components_by_combination.push_back(fit.components);
 

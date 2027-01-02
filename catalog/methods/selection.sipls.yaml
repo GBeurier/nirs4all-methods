@@ -83,6 +83,10 @@ estimator:
       type: "int"
       default: 3
       min: 2
+    - name: "scale_x"
+      type: "bool"
+      default: false
+      elided: true
 fq_name: "n4m.feature_selection.wrapper.sipls"
 leaf: "sipls"
 legacy_ids:

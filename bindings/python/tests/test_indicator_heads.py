@@ -78,4 +78,7 @@ def test_multiclass_indicator_scores(orthogonal):
     np.testing.assert_array_equal(
         model.decision_function(z), restored.decision_function(z)
     )
-    assert not hasattr(model, "predict_proba")
+    from scipy.special import softmax
+
+    np.testing.assert_allclose(model.predict_proba(z), softmax(model.decision_function(z), axis=1))
+    np.testing.assert_array_equal(model.predict_proba(z), restored.predict_proba(z))

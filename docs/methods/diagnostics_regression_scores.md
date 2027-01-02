@@ -6,7 +6,7 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.regression_scores`
 
 **C ABI:** [`n4m_stats_regression_scores`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L862). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`RegressionScores(*, constant_target='finite')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3378).
+**Python (source-verified):** [`RegressionScores(*, constant_target='finite')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3445).
 
 ```python
 from n4m.roles import RegressionScores
@@ -16,7 +16,7 @@ result = RegressionScores().run(predictions, observed)
 
 Align predictions with observations. Recover R² as r2_significand × 2^r2_exponent. The exponent is usually zero.
 
-**R (source-verified):** [`n4m_regression_scores(constant_target = "finite")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1127).
+**R (source-verified):** [`n4m_regression_scores(constant_target = "finite")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1135).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('diagnostics.regression_scores', predicted, struct(), [],
 
 Pair predictions with observations. Recover R² as r2_significand × 2^r2_exponent. The exponent is usually zero.
 
-**JavaScript / WASM (source-verified):** [`RegressionScores.run(predictions, observed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3597).
+**JavaScript / WASM (source-verified):** [`RegressionScores.run(predictions, observed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3642).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

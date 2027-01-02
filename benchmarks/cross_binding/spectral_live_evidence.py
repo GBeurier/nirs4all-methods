@@ -1821,8 +1821,8 @@ def scaling_cases(x, rng):
 
 
 def positional_crop(values: np.ndarray, start: int, end: int) -> np.ndarray:
-    """Slice the requested columns, with -1 meaning through the end."""
-    return values[:, start : None if end == -1 else end]
+    """Slice the requested columns. Negative bounds count from the end."""
+    return values[:, start:end]
 
 
 def discrete_resampling_cases(x):

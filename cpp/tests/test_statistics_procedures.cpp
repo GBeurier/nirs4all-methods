@@ -232,6 +232,7 @@ void test_manifest(n4m_context_t*) {
         {"diagnostics.hdbscan", N, N, N, N},
         {"diagnostics.holm_adjust", N, N, N, N},
         {"diagnostics.linear_sum_assignment", N, N, N, N},
+        {"diagnostics.model_comparison", N, N, N, N},
         {"diagnostics.paired_bootstrap", O, N, O, N},
         {"diagnostics.pca_monitor", N, N, N, R},
         {"diagnostics.permanova", N, R, O, N},
@@ -376,6 +377,22 @@ void test_adjustments(n4m_context_t* ctx) {
 }
 
 // ---- Paired vectors ------------------------------------------------------------
+
+void test_model_comparison(n4m_context_t* ctx) {
+    current_ = "diagnostics.model_comparison";
+    const std::vector<double> scores = {3, 5, 2, 1, 1, 4, 5, 1, 1, 6, 8, 2, 8, 1, 11, 3};
+    const auto X = rowmajor(scores, 8, 2);
+    auto in = inputs_of(&X);
+    ParamsHandle params;
+    make_params(ctx, current_.c_str(), params);
+    CHECK(n4m_params_set_enum(params.p, "test", "wilcoxon") == N4M_OK);
+    const auto o = run_role(ctx, current_.c_str(), &params, in);
+    CHECK(o.status == N4M_OK);
+    CHECK(o.result->scalars.at("p_value") == 0.3125);
+    check_repeatable(ctx, current_.c_str(), &params, in, scores, 8, 2, o);
+    CHECK(n4m_params_set_enum(params.p, "test", "corrected_t") == N4M_OK);
+    CHECK(run_role(ctx, current_.c_str(), &params, in).status == N4M_ERR_INVALID_ARGUMENT);
+}
 
 void test_paired_bootstrap(n4m_context_t* ctx) {
     current_ = "diagnostics.paired_bootstrap";
@@ -1667,6 +1684,7 @@ int main() {
     r.run("preflight", test_preflight);
     r.run("adjustments", test_adjustments);
     r.run("regression_scores", test_regression_scores);
+    r.run("model_comparison", test_model_comparison);
     r.run("paired_bootstrap", test_paired_bootstrap);
     r.run("regression_metrics_descriptive", test_regression_metrics_descriptive);
     r.run("classification_metrics", test_classification_metrics);

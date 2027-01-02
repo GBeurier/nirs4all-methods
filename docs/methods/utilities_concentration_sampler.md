@@ -6,7 +6,7 @@ _Namespace_: **`n4m.utilities`** · _Fully-qualified_: `n4m.utilities.concentrat
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`ConcentrationSampler(*, law='dirichlet', n_samples=None, correlation=(), seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9577).
+**Python (source-verified):** [`ConcentrationSampler(*, law='dirichlet', n_samples=None, correlation=(), seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10201).
 
 ```python
 from n4m.roles import ConcentrationSampler
@@ -16,7 +16,7 @@ result = ConcentrationSampler(n_samples=100).run(law)
 
 law holds one row for each component with its Dirichlet parameter.
 
-**R (source-verified):** [`n4m_concentration_sampler(law = "dirichlet", n_samples = NULL, correlation = c(), seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2219).
+**R (source-verified):** [`n4m_concentration_sampler(law = "dirichlet", n_samples = NULL, correlation = c(), seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2227).
 
 ```r
 library(n4m)
@@ -36,7 +36,7 @@ result = n4m.procedure('utilities.concentration_sampler', law, params);
 
 law holds one row for each component with its Dirichlet parameter.
 
-**JavaScript / WASM (source-verified):** [`ConcentrationSampler.run(law)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10334).
+**JavaScript / WASM (source-verified):** [`ConcentrationSampler.run(law)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10409).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

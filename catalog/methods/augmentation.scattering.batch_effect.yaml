@@ -52,15 +52,15 @@ estimator:
   params:
     - name: "offset_std"
       type: "double"
-      default: 0.0
+      default: 0.02
       min: 0.0
     - name: "slope_std"
       type: "double"
-      default: 0.0
+      default: 0.01
       min: 0.0
     - name: "gain_std"
       type: "double"
-      default: 0.0
+      default: 0.03
       min: 0.0
     - name: "variation_scope"
       type: "enum"

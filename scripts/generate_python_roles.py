@@ -268,7 +268,15 @@ def render(manifest: dict) -> str:
             out += ["    def __init__(", "        self,", "        *,"]
             # Array defaults are tuples: immutable, as scikit-learn expects.
             out += [f"        {p['name']}={literal(default_value(p))}," for p in params]
+            if any(p["name"] == "y_metric" for p in params):
+                out.append("        x_only=False,")
             out.append("    ) -> None:")
+            if any(p["name"] == "y_metric" for p in params):
+                out += [
+                    "        if y_metric is None:",
+                    '            raise ValueError("y_metric=None is ambiguous. Use x_only=True for X distances alone.")',
+                    "        self.x_only = x_only",
+                ]
         else:
             out += ["    def __init__(self) -> None:", "        pass"]
         for p in params:

@@ -354,7 +354,7 @@ def test_crop_keeps_its_parameters_on_every_width(start, end, width):
     x = np.arange(3.0 * width).reshape(3, width)
     role = roles.CropTransformer(start=start, end=end)
     assert role.fit(x) is role
-    expected = x[:, start : None if end == -1 else end]
+    expected = x[:, start:end]
     np.testing.assert_array_equal(role.transform(x), expected)
     np.testing.assert_array_equal(role.fit_transform(x.tolist()), expected)
     assert role.get_params() == clone(role).get_params() == {"start": start, "end": end}

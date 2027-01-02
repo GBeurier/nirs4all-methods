@@ -2,9 +2,9 @@
 
 This generated report records the documentation source used for each catalog entry. It is a content-coverage check, not a parity score.
 
-- Catalog entries: **293**
-- Curated scientific records: **298**
-- Resolved documentation pages: **293**
+- Catalog entries: **294**
+- Curated scientific records: **299**
+- Resolved documentation pages: **294**
 
 | Catalogue ID | Documentation page |
 |---|---|
@@ -89,6 +89,7 @@ This generated report records the documentation source used for each catalog ent
 | `diagnostics.holm_adjust` | [diagnostics_holm_adjust](diagnostics_holm_adjust.md) |
 | `diagnostics.linear_sum_assignment` | [diagnostics_linear_sum_assignment](diagnostics_linear_sum_assignment.md) |
 | `diagnostics.local_density` | [diagnostics_local_density](diagnostics_local_density.md) |
+| `diagnostics.model_comparison` | [diagnostics_model_comparison](diagnostics_model_comparison.md) |
 | `diagnostics.model_selection` | [one_se_rule](one_se_rule.md) |
 | `diagnostics.paired_bootstrap` | [diagnostics_paired_bootstrap](diagnostics_paired_bootstrap.md) |
 | `diagnostics.pca_monitor` | [diagnostics_pca_monitor](diagnostics_pca_monitor.md) |

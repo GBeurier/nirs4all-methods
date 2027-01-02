@@ -187,6 +187,9 @@ def design(name, package, seed):
     if name == "transfer_choice":
         x, query = transfer().instruments(seed, 121)
         return classify(x), TRANSFER[seed], "scores", x, None, query
+    if name == "model_comparison":
+        x, params = list(comparison().cases())[seed - 580]
+        return classify(derived=True), params, comparison_output(params), x, None, None
     if name == "paired_bootstrap":
         x, y, _ = models(seed)
         return classify(derived=True), PAIRED[seed][1], "interval", x, y[:, None], None
@@ -323,6 +326,15 @@ def transfer():
     return import_module("transfer_choice_reference")
 
 
+def comparison():
+    sys.path.insert(0, str(HERE.parents[1] / "parity"))
+    return import_module("model_comparison_reference")
+
+
+def comparison_output(params):
+    return "adjusted_p_values" if "posthoc" in params else "p_value"
+
+
 def paired():
     """The SciPy reference of the difference between two models."""
     sys.path.insert(0, str(HERE.parents[1] / "parity"))
@@ -361,6 +373,8 @@ def python_stock(name, package, x, y, query, params, **operands):
         return synthesis().reference(name, params, x, wavelengths(name, x))
     if name == "paired_bootstrap":
         return paired().reference(x, y, operands.get("groups"), params)["interval"]
+    if name == "model_comparison":
+        return comparison().reference(x, params)[comparison_output(params)]
     if name == "transfer_choice":
         ranking, _, _ = transfer().choose(x, query, params)
         return np.array([score for _, score, _ in ranking])
@@ -618,7 +632,7 @@ def native(method, role, params, x, y, query, **operands):
         return model.run(x, y, X_target=query)["predictions"]
     if role == "augment":
         return model.augment(x, axis=axis)
-    if role in SAMPLED:
+    if role in SAMPLED or role in {"p_value", "adjusted_p_values"}:
         return model.run(x)[role]
     if role == "scores":
         return model.run(x, X_target=query)[role]
@@ -720,6 +734,8 @@ def designs(spec):
             return tuple(seeds)
     if spec["id"] == "python-koopman-pls-composed":
         return tuple(KOOPMAN)
+    if spec["id"] == "python-model-comparison-scipy":
+        return tuple(range(580, 596))
     if spec["id"] == "python-paired-bootstrap-scipy":
         return tuple(PAIRED)
     if spec["id"] == "python-differint-glcoeffs":
@@ -795,7 +811,9 @@ def executor(sdk, stack, bundle):
         axis = wavelengths(method.split(".")[-1], x)
         if axis is not None:
             inputs["axis"] = axis.tolist()
-        run = role in {"augment", "scores", "interval"} or role in SAMPLED
+        run = role in {
+            "augment", "scores", "interval", "p_value", "adjusted_p_values"
+        } or role in SAMPLED
         request = dict(inputs=inputs, params=params, roles=["procedure" if run else role])
         if query is not None:
             if role in {"predict", "predict_proba"}:

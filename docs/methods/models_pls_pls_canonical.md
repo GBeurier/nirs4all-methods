@@ -8,7 +8,7 @@ _Namespace_: **`n4m.estimators.regression.latent`** · _Fully-qualified_: `n4m.e
 
 The default two components require at least two response columns. For a single response, set `n_components=1`.
 
-**Python (source-verified):** [`PLSCanonical(*, n_components=2, solver='nipals', center_x=True, scale_x=True, center_y=True, scale_y=True, max_iter=500, tol=1e-06, prediction='regression', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4982).
+**Python (source-verified):** [`PLSCanonical(*, n_components=2, solver='nipals', center_x=True, scale_x=True, center_y=True, scale_y=True, max_iter=500, tol=1e-06, prediction='regression', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5067).
 
 ```python
 from n4m.roles import PLSCanonical
@@ -21,7 +21,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Use at least two response columns for the default two components. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_pls_canonical(n_components = 2L, solver = "nipals", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, max_iter = 500L, tol = 1e-06, prediction = "regression", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1403).
+**R (source-verified):** [`n4m_pls_canonical(n_components = 2L, solver = "nipals", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, max_iter = 500L, tol = 1e-06, prediction = "regression", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1411).
 
 ```r
 library(n4m)
@@ -45,7 +45,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`PLSCanonical.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5356).
+**JavaScript / WASM (source-verified):** [`PLSCanonical.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5419).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

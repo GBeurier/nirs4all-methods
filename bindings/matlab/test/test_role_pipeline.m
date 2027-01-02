@@ -174,7 +174,7 @@ assert(isequal(classifier.predict(X, featureNames), classifier.predictLabels(X, 
 assert(isa(classifier.predict(X), 'int64'));
 assert(isequal(size(classifier.decisionFunction(X)), [6 2]));
 assert(isequal(size(classifier.predict(zeros(0, 3))), [0 1]));
-expect_refusal(@() classifier.predictProba(X), 'unsupported');
+assert(max(abs(sum(classifier.predictProba(X), 2) - 1)) < 1e-14);
 classReplay = n4m.RolePipeline(classSteps, featureNames);
 classReplay.importStates(classifier.exportStates());
 assert(isequal(classifier.predict(X), classReplay.predict(X)));

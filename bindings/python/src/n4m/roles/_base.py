@@ -496,6 +496,8 @@ class NativeMethod(BaseEstimator):
             if levels[cond["input"]] == "required":
                 continue
             value = getattr(self, cond["parameter"], None)
+            if cond["parameter"] == "y_metric" and getattr(self, "x_only", False):
+                value = "x_only"
             if value is None:
                 code = ctypes.c_int64()
                 count = ctypes.c_int64()
@@ -572,6 +574,13 @@ class NativeMethod(BaseEstimator):
         try:
             for name, kind in self._param_types.items():
                 value = getattr(self, name)
+                if name == "y_metric":
+                    if value is None:
+                        raise ValueError("y_metric=None is ambiguous. Use x_only=True.")
+                    if getattr(self, "x_only", False):
+                        if value not in ("euclidean", "x_only"):
+                            raise ValueError("x_only=True conflicts with the requested y_metric")
+                        value = "x_only"
                 if value is None or (given is not None and name not in given):
                     continue
                 key = name.encode()
@@ -1295,6 +1304,11 @@ class NativeSplitter(_ProcedureBase):
     """
 
     def _folds(self, X, y=None, groups=None, draws=None) -> list[tuple[np.ndarray, np.ndarray]]:
+        needs = self.fit_input_requirements()
+        if needs["y"] == "none" or (needs["y"] == "optional" and "y_metric" in self._param_types):
+            y = None
+        if needs["groups"] == "none":
+            groups = None
         inputs = {"groups": groups, "draws": draws}
         inputs = {k: v for k, v in inputs.items() if v is not None}
 

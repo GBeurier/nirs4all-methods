@@ -10,13 +10,13 @@ R, JS/WASM and Rust. For serializable estimators all four bindings check
 that importing and exporting the state preserves every byte.
 The mixed_roles tests share a separate labelled trial in five hosts.
 
-**285 of 293 catalog entries covered.**
+**286 of 294 catalog entries covered.**
 
 | Category | Covered | Total |
 |---|---:|---:|
 | aom_pop | 24 | 25 |
 | augmentation | 40 | 40 |
-| diagnostics | 27 | 31 |
+| diagnostics | 28 | 32 |
 | filters | 7 | 7 |
 | models | 54 | 55 |
 | preprocessing | 73 | 73 |
@@ -107,6 +107,7 @@ The mixed_roles tests share a separate labelled trial in five hosts.
 | `diagnostics.holm_adjust` | procedure | generic | Run |
 | `diagnostics.linear_sum_assignment` | procedure | generic | Run |
 | `diagnostics.local_density` | procedure | generic | Run |
+| `diagnostics.model_comparison` | procedure | generic | Run |
 | `diagnostics.model_selection` | procedure | generic | Run |
 | `diagnostics.paired_bootstrap` | procedure | generic | Run |
 | `diagnostics.pca_monitor` | procedure | generic | Run |

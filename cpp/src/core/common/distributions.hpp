@@ -32,6 +32,9 @@
 
 namespace n4m::core::distributions {
 
+// Lower regularized incomplete beta for complementary x and y.
+double regularized_beta(double a, double b, double x, double y) noexcept;
+
 // Lower and upper regularized incomplete gamma P(a, x), Q(a, x).
 double regularized_gamma_p(double a, double x) noexcept;
 double regularized_gamma_q(double a, double x) noexcept;

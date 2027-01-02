@@ -1713,7 +1713,7 @@ class Temperature(NativeAugmenter):
     def __init__(
         self,
         *,
-        temperature_delta=0,
+        temperature_delta=5,
         use_temp_range=False,
         temp_low=-5,
         temp_high=5,
@@ -2045,9 +2045,9 @@ class BatchEffect(NativeAugmenter):
     def __init__(
         self,
         *,
-        offset_std=0,
-        slope_std=0,
-        gain_std=0,
+        offset_std=0.02,
+        slope_std=0.01,
+        gain_std=0.03,
         variation_scope="sample",
         seed=None,
     ) -> None:
@@ -2082,10 +2082,10 @@ class DeadBand(NativeAugmenter):
         self,
         *,
         n_bands=1,
-        width_low=5,
-        width_high=10,
+        width_low=10,
+        width_high=30,
         noise_std=0.05,
-        probability=0,
+        probability=1,
         variation_scope="sample",
         seed=None,
     ) -> None:
@@ -2996,6 +2996,73 @@ class LocalDensity(NativeProcedure):
         self.neighbourhood = neighbourhood
         self.density_offset = density_offset
         self.preset = preset
+
+
+class ModelComparison(NativeProcedure):
+    """Native ``diagnostics.model_comparison`` (generic)."""
+
+    _method_id = "diagnostics.model_comparison"
+    _param_types: ClassVar[dict[str, str]] = {
+        "test": "enum",
+        "test_train_ratio": "double",
+        "zero_method": "enum",
+        "method": "enum",
+        "correction": "bool",
+        "mcnemar_method": "enum",
+        "posthoc": "enum",
+        "control": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "test": (
+            "paired_t",
+            "wilcoxon",
+            "corrected_t",
+            "mcnemar",
+            "friedman",
+        ),
+        "zero_method": (
+            "wilcox",
+            "pratt",
+            "zsplit",
+        ),
+        "method": (
+            "auto",
+            "exact",
+            "asymptotic",
+        ),
+        "mcnemar_method": (
+            "exact",
+            "mid_p",
+            "corrected",
+            "uncorrected",
+        ),
+        "posthoc": (
+            "none",
+            "nemenyi",
+            "holm",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        test="paired_t",
+        test_train_ratio=0,
+        zero_method="wilcox",
+        method="auto",
+        correction=False,
+        mcnemar_method="exact",
+        posthoc="none",
+        control=-1,
+    ) -> None:
+        self.test = test
+        self.test_train_ratio = test_train_ratio
+        self.zero_method = zero_method
+        self.method = method
+        self.correction = correction
+        self.mcnemar_method = mcnemar_method
+        self.posthoc = posthoc
+        self.control = control
 
 
 class ModelSelection(NativeProcedure):
@@ -4010,6 +4077,13 @@ class OPLSDA(NativeClassifier):
         "pls_components": "int",
         "scale_x": "bool",
         "scale_y": "bool",
+        "probability": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "probability": (
+            "softmax",
+            "bayes",
+        ),
     }
 
     def __init__(
@@ -4019,11 +4093,13 @@ class OPLSDA(NativeClassifier):
         pls_components=1,
         scale_x=True,
         scale_y=True,
+        probability="softmax",
     ) -> None:
         self.n_components = n_components
         self.pls_components = pls_components
         self.scale_x = scale_x
         self.scale_y = scale_y
+        self.probability = probability
 
 
 class PLSDA(NativeClassifier):
@@ -4037,6 +4113,13 @@ class PLSDA(NativeClassifier):
         "n_components": "int",
         "scale_x": "bool",
         "scale_y": "bool",
+        "probability": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "probability": (
+            "softmax",
+            "bayes",
+        ),
     }
 
     def __init__(
@@ -4045,10 +4128,12 @@ class PLSDA(NativeClassifier):
         n_components=2,
         scale_x=True,
         scale_y=True,
+        probability="softmax",
     ) -> None:
         self.n_components = n_components
         self.scale_x = scale_x
         self.scale_y = scale_y
+        self.probability = probability
 
 
 class PLSLDA(NativeClassifier):
@@ -6589,8 +6674,8 @@ class CropTransformer(NativeTransformer):
     def __init__(
         self,
         *,
-        start=None,
-        end=None,
+        start=0,
+        end=2147483647,
     ) -> None:
         self.start = start
         self.end = end
@@ -7699,6 +7784,107 @@ class Wavelet(NativeTransformer):
             "sym4",
             "coif1",
             "db2",
+            "bior1.1",
+            "bior1.3",
+            "bior1.5",
+            "bior2.2",
+            "bior2.4",
+            "bior2.6",
+            "bior2.8",
+            "bior3.1",
+            "bior3.3",
+            "bior3.5",
+            "bior3.7",
+            "bior3.9",
+            "bior4.4",
+            "bior5.5",
+            "bior6.8",
+            "coif2",
+            "coif3",
+            "coif4",
+            "coif5",
+            "coif6",
+            "coif7",
+            "coif8",
+            "coif9",
+            "coif10",
+            "coif11",
+            "coif12",
+            "coif13",
+            "coif14",
+            "coif15",
+            "coif16",
+            "coif17",
+            "db1",
+            "db3",
+            "db5",
+            "db6",
+            "db7",
+            "db8",
+            "db9",
+            "db10",
+            "db11",
+            "db12",
+            "db13",
+            "db14",
+            "db15",
+            "db16",
+            "db17",
+            "db18",
+            "db19",
+            "db20",
+            "db21",
+            "db22",
+            "db23",
+            "db24",
+            "db25",
+            "db26",
+            "db27",
+            "db28",
+            "db29",
+            "db30",
+            "db31",
+            "db32",
+            "db33",
+            "db34",
+            "db35",
+            "db36",
+            "db37",
+            "db38",
+            "dmey",
+            "rbio1.1",
+            "rbio1.3",
+            "rbio1.5",
+            "rbio2.2",
+            "rbio2.4",
+            "rbio2.6",
+            "rbio2.8",
+            "rbio3.1",
+            "rbio3.3",
+            "rbio3.5",
+            "rbio3.7",
+            "rbio3.9",
+            "rbio4.4",
+            "rbio5.5",
+            "rbio6.8",
+            "sym2",
+            "sym3",
+            "sym5",
+            "sym6",
+            "sym7",
+            "sym8",
+            "sym9",
+            "sym10",
+            "sym11",
+            "sym12",
+            "sym13",
+            "sym14",
+            "sym15",
+            "sym16",
+            "sym17",
+            "sym18",
+            "sym19",
+            "sym20",
         ),
         "mode": (
             "periodization",
@@ -7739,6 +7925,107 @@ class WaveletDenoise(NativeTransformer):
             "sym4",
             "coif1",
             "db2",
+            "bior1.1",
+            "bior1.3",
+            "bior1.5",
+            "bior2.2",
+            "bior2.4",
+            "bior2.6",
+            "bior2.8",
+            "bior3.1",
+            "bior3.3",
+            "bior3.5",
+            "bior3.7",
+            "bior3.9",
+            "bior4.4",
+            "bior5.5",
+            "bior6.8",
+            "coif2",
+            "coif3",
+            "coif4",
+            "coif5",
+            "coif6",
+            "coif7",
+            "coif8",
+            "coif9",
+            "coif10",
+            "coif11",
+            "coif12",
+            "coif13",
+            "coif14",
+            "coif15",
+            "coif16",
+            "coif17",
+            "db1",
+            "db3",
+            "db5",
+            "db6",
+            "db7",
+            "db8",
+            "db9",
+            "db10",
+            "db11",
+            "db12",
+            "db13",
+            "db14",
+            "db15",
+            "db16",
+            "db17",
+            "db18",
+            "db19",
+            "db20",
+            "db21",
+            "db22",
+            "db23",
+            "db24",
+            "db25",
+            "db26",
+            "db27",
+            "db28",
+            "db29",
+            "db30",
+            "db31",
+            "db32",
+            "db33",
+            "db34",
+            "db35",
+            "db36",
+            "db37",
+            "db38",
+            "dmey",
+            "rbio1.1",
+            "rbio1.3",
+            "rbio1.5",
+            "rbio2.2",
+            "rbio2.4",
+            "rbio2.6",
+            "rbio2.8",
+            "rbio3.1",
+            "rbio3.3",
+            "rbio3.5",
+            "rbio3.7",
+            "rbio3.9",
+            "rbio4.4",
+            "rbio5.5",
+            "rbio6.8",
+            "sym2",
+            "sym3",
+            "sym5",
+            "sym6",
+            "sym7",
+            "sym8",
+            "sym9",
+            "sym10",
+            "sym11",
+            "sym12",
+            "sym13",
+            "sym14",
+            "sym15",
+            "sym16",
+            "sym17",
+            "sym18",
+            "sym19",
+            "sym20",
         ),
         "mode": (
             "periodization",
@@ -7800,6 +8087,107 @@ class WaveletFeatures(NativeTransformer):
             "sym4",
             "coif1",
             "db2",
+            "bior1.1",
+            "bior1.3",
+            "bior1.5",
+            "bior2.2",
+            "bior2.4",
+            "bior2.6",
+            "bior2.8",
+            "bior3.1",
+            "bior3.3",
+            "bior3.5",
+            "bior3.7",
+            "bior3.9",
+            "bior4.4",
+            "bior5.5",
+            "bior6.8",
+            "coif2",
+            "coif3",
+            "coif4",
+            "coif5",
+            "coif6",
+            "coif7",
+            "coif8",
+            "coif9",
+            "coif10",
+            "coif11",
+            "coif12",
+            "coif13",
+            "coif14",
+            "coif15",
+            "coif16",
+            "coif17",
+            "db1",
+            "db3",
+            "db5",
+            "db6",
+            "db7",
+            "db8",
+            "db9",
+            "db10",
+            "db11",
+            "db12",
+            "db13",
+            "db14",
+            "db15",
+            "db16",
+            "db17",
+            "db18",
+            "db19",
+            "db20",
+            "db21",
+            "db22",
+            "db23",
+            "db24",
+            "db25",
+            "db26",
+            "db27",
+            "db28",
+            "db29",
+            "db30",
+            "db31",
+            "db32",
+            "db33",
+            "db34",
+            "db35",
+            "db36",
+            "db37",
+            "db38",
+            "dmey",
+            "rbio1.1",
+            "rbio1.3",
+            "rbio1.5",
+            "rbio2.2",
+            "rbio2.4",
+            "rbio2.6",
+            "rbio2.8",
+            "rbio3.1",
+            "rbio3.3",
+            "rbio3.5",
+            "rbio3.7",
+            "rbio3.9",
+            "rbio4.4",
+            "rbio5.5",
+            "rbio6.8",
+            "sym2",
+            "sym3",
+            "sym5",
+            "sym6",
+            "sym7",
+            "sym8",
+            "sym9",
+            "sym10",
+            "sym11",
+            "sym12",
+            "sym13",
+            "sym14",
+            "sym15",
+            "sym16",
+            "sym17",
+            "sym18",
+            "sym19",
+            "sym20",
         ),
         "mode": (
             "periodization",
@@ -7848,6 +8236,107 @@ class WaveletPCA(NativeTransformer):
             "sym4",
             "coif1",
             "db2",
+            "bior1.1",
+            "bior1.3",
+            "bior1.5",
+            "bior2.2",
+            "bior2.4",
+            "bior2.6",
+            "bior2.8",
+            "bior3.1",
+            "bior3.3",
+            "bior3.5",
+            "bior3.7",
+            "bior3.9",
+            "bior4.4",
+            "bior5.5",
+            "bior6.8",
+            "coif2",
+            "coif3",
+            "coif4",
+            "coif5",
+            "coif6",
+            "coif7",
+            "coif8",
+            "coif9",
+            "coif10",
+            "coif11",
+            "coif12",
+            "coif13",
+            "coif14",
+            "coif15",
+            "coif16",
+            "coif17",
+            "db1",
+            "db3",
+            "db5",
+            "db6",
+            "db7",
+            "db8",
+            "db9",
+            "db10",
+            "db11",
+            "db12",
+            "db13",
+            "db14",
+            "db15",
+            "db16",
+            "db17",
+            "db18",
+            "db19",
+            "db20",
+            "db21",
+            "db22",
+            "db23",
+            "db24",
+            "db25",
+            "db26",
+            "db27",
+            "db28",
+            "db29",
+            "db30",
+            "db31",
+            "db32",
+            "db33",
+            "db34",
+            "db35",
+            "db36",
+            "db37",
+            "db38",
+            "dmey",
+            "rbio1.1",
+            "rbio1.3",
+            "rbio1.5",
+            "rbio2.2",
+            "rbio2.4",
+            "rbio2.6",
+            "rbio2.8",
+            "rbio3.1",
+            "rbio3.3",
+            "rbio3.5",
+            "rbio3.7",
+            "rbio3.9",
+            "rbio4.4",
+            "rbio5.5",
+            "rbio6.8",
+            "sym2",
+            "sym3",
+            "sym5",
+            "sym6",
+            "sym7",
+            "sym8",
+            "sym9",
+            "sym10",
+            "sym11",
+            "sym12",
+            "sym13",
+            "sym14",
+            "sym15",
+            "sym16",
+            "sym17",
+            "sym18",
+            "sym19",
+            "sym20",
         ),
         "mode": (
             "periodization",
@@ -7893,6 +8382,107 @@ class WaveletSVD(NativeTransformer):
             "sym4",
             "coif1",
             "db2",
+            "bior1.1",
+            "bior1.3",
+            "bior1.5",
+            "bior2.2",
+            "bior2.4",
+            "bior2.6",
+            "bior2.8",
+            "bior3.1",
+            "bior3.3",
+            "bior3.5",
+            "bior3.7",
+            "bior3.9",
+            "bior4.4",
+            "bior5.5",
+            "bior6.8",
+            "coif2",
+            "coif3",
+            "coif4",
+            "coif5",
+            "coif6",
+            "coif7",
+            "coif8",
+            "coif9",
+            "coif10",
+            "coif11",
+            "coif12",
+            "coif13",
+            "coif14",
+            "coif15",
+            "coif16",
+            "coif17",
+            "db1",
+            "db3",
+            "db5",
+            "db6",
+            "db7",
+            "db8",
+            "db9",
+            "db10",
+            "db11",
+            "db12",
+            "db13",
+            "db14",
+            "db15",
+            "db16",
+            "db17",
+            "db18",
+            "db19",
+            "db20",
+            "db21",
+            "db22",
+            "db23",
+            "db24",
+            "db25",
+            "db26",
+            "db27",
+            "db28",
+            "db29",
+            "db30",
+            "db31",
+            "db32",
+            "db33",
+            "db34",
+            "db35",
+            "db36",
+            "db37",
+            "db38",
+            "dmey",
+            "rbio1.1",
+            "rbio1.3",
+            "rbio1.5",
+            "rbio2.2",
+            "rbio2.4",
+            "rbio2.6",
+            "rbio2.8",
+            "rbio3.1",
+            "rbio3.3",
+            "rbio3.5",
+            "rbio3.7",
+            "rbio3.9",
+            "rbio4.4",
+            "rbio5.5",
+            "rbio6.8",
+            "sym2",
+            "sym3",
+            "sym5",
+            "sym6",
+            "sym7",
+            "sym8",
+            "sym9",
+            "sym10",
+            "sym11",
+            "sym12",
+            "sym13",
+            "sym14",
+            "sym15",
+            "sym16",
+            "sym17",
+            "sym18",
+            "sym19",
+            "sym20",
         ),
         "mode": (
             "periodization",
@@ -7933,6 +8523,7 @@ class BiPLS(NativeSelector):
         "full_path": "bool",
         "scoring": "enum",
         "combination_method": "enum",
+        "scale_x": "bool",
         "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -7972,6 +8563,7 @@ class BiPLS(NativeSelector):
         full_path=False,
         scoring="rmse",
         combination_method="union",
+        scale_x=False,
         preset="none",
     ) -> None:
         self.n_components = n_components
@@ -7984,6 +8576,7 @@ class BiPLS(NativeSelector):
         self.full_path = full_path
         self.scoring = scoring
         self.combination_method = combination_method
+        self.scale_x = scale_x
         self.preset = preset
 
 
@@ -8346,6 +8939,7 @@ class IntervalSelect(NativeSelector):
         "full_path": "bool",
         "scoring": "enum",
         "combination_method": "enum",
+        "scale_x": "bool",
         "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -8385,6 +8979,7 @@ class IntervalSelect(NativeSelector):
         full_path=False,
         scoring="rmse",
         combination_method="union",
+        scale_x=False,
         preset="none",
     ) -> None:
         self.n_components = n_components
@@ -8397,6 +8992,7 @@ class IntervalSelect(NativeSelector):
         self.full_path = full_path
         self.scoring = scoring
         self.combination_method = combination_method
+        self.scale_x = scale_x
         self.preset = preset
 
 
@@ -8818,6 +9414,7 @@ class SiPLS(NativeSelector):
         "interval_width": "int",
         "combination_size": "int",
         "cv": "int",
+        "scale_x": "bool",
     }
 
     def __init__(
@@ -8827,11 +9424,13 @@ class SiPLS(NativeSelector):
         interval_width=10,
         combination_size=2,
         cv=3,
+        scale_x=False,
     ) -> None:
         self.n_components = n_components
         self.interval_width = interval_width
         self.combination_size = combination_size
         self.cv = cv
+        self.scale_x = scale_x
 
 
 class SPA(NativeSelector):
@@ -9048,16 +9647,19 @@ class UVE(NativeSelector):
         "stability_threshold": "double",
         "small_support_fallback": "bool",
         "threshold_percentile": "double",
+        "assessment_fraction": "double",
         "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "resampling": (
             "plan",
             "monte_carlo",
+            "cai_li_shao_2008",
         ),
         "preset": (
             "none",
             "plsvarsel",
+            "cai_li_shao_2008",
         ),
     }
 
@@ -9076,6 +9678,7 @@ class UVE(NativeSelector):
         stability_threshold=-1,
         small_support_fallback=False,
         threshold_percentile=-1,
+        assessment_fraction=0.2,
         preset="none",
     ) -> None:
         self.n_components = n_components
@@ -9090,6 +9693,7 @@ class UVE(NativeSelector):
         self.stability_threshold = stability_threshold
         self.small_support_fallback = small_support_fallback
         self.threshold_percentile = threshold_percentile
+        self.assessment_fraction = assessment_fraction
         self.preset = preset
 
 
@@ -9361,13 +9965,16 @@ class KennardStone(NativeSplitter):
         "test_size": "double",
         "n_train": "int",
         "metric": "enum",
-        "pca_components": "int",
+        "pca_components": "double",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "metric": (
             "euclidean",
             "manhattan",
             "cosine",
+            "correlation",
+            "chebyshev",
+            "mahalanobis",
         ),
     }
 
@@ -9446,13 +10053,16 @@ class SPXY(NativeSplitter):
     _param_types: ClassVar[dict[str, str]] = {
         "test_size": "double",
         "metric": "enum",
-        "pca_components": "int",
+        "pca_components": "double",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "metric": (
             "euclidean",
             "manhattan",
             "cosine",
+            "correlation",
+            "chebyshev",
+            "mahalanobis",
         ),
     }
 
@@ -9476,7 +10086,7 @@ class SPXYFold(NativeSplitter):
         "n_splits": "int",
         "y_metric": "enum",
         "metric": "enum",
-        "pca_components": "int",
+        "pca_components": "double",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "y_metric": (
@@ -9488,6 +10098,9 @@ class SPXYFold(NativeSplitter):
             "euclidean",
             "manhattan",
             "cosine",
+            "correlation",
+            "chebyshev",
+            "mahalanobis",
         ),
     }
 
@@ -9498,7 +10111,11 @@ class SPXYFold(NativeSplitter):
         y_metric="euclidean",
         metric="euclidean",
         pca_components=0,
+        x_only=False,
     ) -> None:
+        if y_metric is None:
+            raise ValueError("y_metric=None is ambiguous. Use x_only=True for X distances alone.")
+        self.x_only = x_only
         self.n_splits = n_splits
         self.y_metric = y_metric
         self.metric = metric
@@ -9517,7 +10134,7 @@ class SPXYGroupFold(NativeSplitter):
         "y_metric": "enum",
         "aggregation": "enum",
         "metric": "enum",
-        "pca_components": "int",
+        "pca_components": "double",
         "test_size": "double",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -9534,6 +10151,9 @@ class SPXYGroupFold(NativeSplitter):
             "euclidean",
             "manhattan",
             "cosine",
+            "correlation",
+            "chebyshev",
+            "mahalanobis",
         ),
     }
 
@@ -9546,7 +10166,11 @@ class SPXYGroupFold(NativeSplitter):
         metric="euclidean",
         pca_components=0,
         test_size=0,
+        x_only=False,
     ) -> None:
+        if y_metric is None:
+            raise ValueError("y_metric=None is ambiguous. Use x_only=True for X distances alone.")
+        self.x_only = x_only
         self.n_splits = n_splits
         self.y_metric = y_metric
         self.aggregation = aggregation
@@ -10139,6 +10763,7 @@ __all__ = [
     "MixedModel",
     "Mixup",
     "ModPoly",
+    "ModelComparison",
     "ModelSelection",
     "Moisture",
     "Moments",

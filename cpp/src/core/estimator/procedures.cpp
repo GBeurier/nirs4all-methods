@@ -399,17 +399,78 @@ n4m_status_t run_splitter(n4m_context_t* ctx, const Params& params, const FitInp
         return N4M_ERR_INVALID_ARGUMENT;
     }
 
-    const auto rank = int_or_zero(params, "pca_components");
-    const auto metric = to_i32(int_or_zero(params, "metric"));
+    const double requested = param_index(params.spec(), "pca_components") < 0
+                                 ? 0.0
+                                 : e.kind == N4M_SPLITTER_KMEANS
+                                       ? static_cast<double>(params.get_int("pca_components"))
+                                       : params.get_double("pca_components");
+    auto metric = to_i32(int_or_zero(params, "metric"));
+    const bool whiten = metric == 5;
+    if (metric == 3 && requested > 0) {
+        set_error(ctx, "The correlation of principal component scores depends on their arbitrary signs. "
+                       "Use pca_components=0 or another metric");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
     std::vector<double> scores;
-    if (rank > 0) {
-        if (rank > X.cols || rank >= X.rows) return N4M_ERR_INVALID_ARGUMENT;
-        scores.resize(static_cast<std::size_t>(X.rows * rank));
+    if (requested > 0 || whiten) {
+        const auto limit = std::min(X.cols, X.rows - 1);
+        if (limit < 1 || requested > static_cast<double>(limit) ||
+            (requested >= 1 && requested != std::floor(requested))) {
+            set_error(ctx, "pca_components must be a variance fraction or an available integer rank");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        const auto k = requested < 1 ? limit : static_cast<std::int64_t>(requested);
+        scores.resize(static_cast<std::size_t>(X.rows * k));
         n4m_pca_fit_t fit{};
-        st = n4m_pca_fit(f64(X), X.rows, X.cols, rank, 1, &fit);
+        st = n4m_pca_fit(f64(X), X.rows, X.cols, k, 1, &fit);
         if (st == N4M_OK) st = n4m_pca_transform(&fit, f64(X), X.rows, scores.data());
+        auto rank = k;
+        if (st == N4M_OK && requested < 1) {
+            // Discard the numerical null space before accumulating the target variance.
+            const double tol = fit.explained_var[0] * std::numeric_limits<double>::epsilon() *
+                               static_cast<double>(std::max(X.rows, X.cols));
+            while (rank && fit.explained_var[rank - 1] <= tol) --rank;
+            double total = 0;
+            for (std::int64_t j = 0; j < rank; ++j) total += fit.explained_var[j];
+            if (requested > 0) {
+                double sum = 0;
+                for (std::int64_t j = 0; j < rank; ++j) {
+                    sum += fit.explained_var[j];
+                    if (sum >= requested * total) {
+                        rank = j + 1;
+                        break;
+                    }
+                }
+            }
+        }
+        if (st == N4M_OK && whiten) {
+            const double tol = fit.explained_var[0] * std::numeric_limits<double>::epsilon() *
+                               static_cast<double>(std::max(X.rows, X.cols));
+            while (rank && fit.explained_var[rank - 1] <= tol) --rank;
+            metric = 0;
+            // The scaled scores of n - 1 components place every row at the same distance.
+            if (rank > 1 && rank >= X.rows - 1) {
+                n4m_pca_fit_free(&fit);
+                set_error(ctx, "All Mahalanobis distances are equal with n - 1 components. "
+                               "Keep fewer with pca_components");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+        }
+        if (st == N4M_OK && (rank != k || whiten)) {
+            for (std::int64_t i = 0; i < X.rows; ++i) {
+                for (std::int64_t j = 0; j < rank; ++j) {
+                    scores[static_cast<std::size_t>(i * rank + j)] =
+                        scores[static_cast<std::size_t>(i * k + j)] /
+                        (whiten ? std::sqrt(fit.explained_var[j]) : 1.0);
+                }
+            }
+        }
         n4m_pca_fit_free(&fit);
         if (st != N4M_OK) return failed(ctx, params, st);
+        if (!rank) {
+            set_error(ctx, "no nonzero principal variance for distance calculation");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
         st = n4m_matrix_view_init_rowmajor(&X, scores.data(), X.rows, rank, N4M_DTYPE_F64);
         if (st != N4M_OK) return st;
     }

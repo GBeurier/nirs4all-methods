@@ -28,6 +28,7 @@ struct CarsParams {
     double sample_ratio{0.9};
     double initial_ratio{1.0};
     double final_ratio{0.0};
+    bool libpls_chain{false};
 };
 
 [[nodiscard]] n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& X,

@@ -139,6 +139,7 @@ _METHOD_ARTICLE_PAGES = {
     "pp_beads": "preprocessing.baselines.beads",
     "pp_icoshift_align": "preprocessing.alignment.icoshift_align",
     "model_selection_mixed_effects": "model_selection.mixed_effects",
+    "diagnostics_model_comparison": "diagnostics.model_comparison",
     "diagnostics_variance_components": "diagnostics.variance_components",
 }
 

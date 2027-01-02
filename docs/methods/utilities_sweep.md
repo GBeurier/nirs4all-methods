@@ -6,7 +6,7 @@ _Namespace_: **`n4m.model_selection.sweep`** · _Fully-qualified_: `n4m.model_se
 
 **C ABI:** [`n4m_model_selection_sweep_run`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ensemble.h#L19). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Sweep(*, cv=5, ridge_lambdas=(0.01, 0.1, 1, 10), pls_components=(1, 2, 3, 4, 5), heads='ridge', score_only=False, center_x=True, scale_x=True, center_y=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9761).
+**Python (source-verified):** [`Sweep(*, cv=5, ridge_lambdas=(0.01, 0.1, 1, 10), pls_components=(1, 2, 3, 4, 5), heads='ridge', score_only=False, center_x=True, scale_x=True, center_y=True, scale_y=True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10385).
 
 ```python
 from n4m.roles import Sweep
@@ -16,7 +16,7 @@ result = Sweep().run(X, y)
 
 Use one sample per row. Put the corresponding measured responses in y.
 
-**R (source-verified):** [`n4m_sweep(cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(1L, 2L, 3L, 4L, 5L), heads = "ridge", score_only = FALSE, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2261).
+**R (source-verified):** [`n4m_sweep(cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(1L, 2L, 3L, 4L, 5L), heads = "ridge", score_only = FALSE, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2269).
 
 ```r
 library(n4m)
@@ -35,7 +35,7 @@ result = n4m.procedure('utilities.sweep', X, struct(), [], y);
 
 Use one row per sample and one column per feature. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`Sweep.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10560).
+**JavaScript / WASM (source-verified):** [`Sweep.run(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10635).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -61,7 +61,7 @@ let candidate_scores = result.double_matrix("candidate_scores")?;
 
 Represent matrices with n4m::MatrixRef. x contains one sample per row. y holds the corresponding measured responses.
 
-**Python function:** [`sweep_run(X, y, *, cv: int = 5, fold_ids=None, ridge_lambdas=(0.01, 0.1, 1.0, 10.0), pls_components=None, heads=('ridge',), center_x: bool | None = None, scale_x: bool | None = None, center_y: bool | None = None, scale_y: bool | None = None, score_only: bool = False, cuda_pls_parallel_folds: bool | None = None, cuda_pls_min_device_features: int | None = None, cuda_pls_many_batched: bool | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L6197). Import it with `from n4m.model_selection.sweep import sweep_run`. It has the parameters of this signature and not those of the table.
+**Python function:** [`sweep_run(X, y, *, cv: int = 5, fold_ids=None, ridge_lambdas=(0.01, 0.1, 1.0, 10.0), pls_components=None, heads=('ridge',), center_x: bool | None = None, scale_x: bool | None = None, center_y: bool | None = None, scale_y: bool | None = None, score_only: bool = False, cuda_pls_parallel_folds: bool | None = None, cuda_pls_min_device_features: int | None = None, cuda_pls_many_batched: bool | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L6209). Import it with `from n4m.model_selection.sweep import sweep_run`. It has the parameters of this signature and not those of the table.
 
 ### Parameters
 

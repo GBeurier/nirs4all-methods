@@ -253,7 +253,7 @@ N4M_API n4m_status_t n4m_transform_crop_create(n4m_pp_crop_handle_t** out,
     }
     *out = nullptr;
     try {
-        n4m_pp_crop_state_t* s = n4m_pp_crop_state_new(start, end);
+        n4m_pp_crop_state_t* s = n4m_pp_crop_state_new(start, end == -1 ? INT64_MAX : end);
         if (s == nullptr) {
             return N4M_ERR_INVALID_ARGUMENT;
         }

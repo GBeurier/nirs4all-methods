@@ -21,6 +21,7 @@ Identify spectral regions that improve prediction by iteratively removing candid
 | `full_path` | `bool` | `false` | In `simpls_stepwise` mode, continue to the removal limit even when error rises. Otherwise stop before recording the first worse step. |
 | `scoring` | `enum` | `"rmse"` | Rank candidates by pooled RMSE or mean held-out R-squared across responses and folds. The component rule is applied within each candidate. Values are `rmse`, `r2`. |
 | `combination_method` | `enum` | `"union"` | Retain the selected union or the most predictive individual member under the same inner validation plan. Values are `union`, `best`. |
+| `scale_x` | `bool` | `false` | By default only center X. When enabled, learn the mean and sample standard deviation of each column on the training rows of each fold and apply them to its validation rows. Relearn them on the full calibration set for the selected columns and reuse them at transform. Constant columns use divisor one. [Nørgaard et al. (2000)](https://doi.org/10.1366/0003702001949500) examined both treatments. |
 | `preset` | `enum` | `"none"` | mdatools removes intervals stepwise with SIMPLS validation. Values are `none`, `mdatools`. |
 
 ### Presets
@@ -79,7 +80,7 @@ Selected variables, interval path and CV outputs.
 
 **C ABI:** [`n4m_feature_selection_bipls_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L443) · [`n4m_feature_selection_bipls_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L604). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`BiPLS(*, n_components=10, n_intervals=10, min_intervals=1, cv=3, procedure='nipals_segments', component_selection='minimum', max_steps=30, full_path=False, scoring='rmse', combination_method='union', preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7921).
+**Python (source-verified):** [`BiPLS(*, n_components=10, n_intervals=10, min_intervals=1, cv=3, procedure='nipals_segments', component_selection='minimum', max_steps=30, full_path=False, scoring='rmse', combination_method='union', scale_x=False, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8511).
 
 ```python
 from n4m.roles import BiPLS
@@ -91,7 +92,7 @@ selected = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_bipls(n_components = 10L, n_intervals = 10L, min_intervals = 1L, cv = 3L, procedure = "nipals_segments", component_selection = "minimum", max_steps = 30L, full_path = FALSE, scoring = "rmse", combination_method = "union", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1979).
+**R (source-verified):** [`n4m_bipls(n_components = 10L, n_intervals = 10L, min_intervals = 1L, cv = 3L, procedure = "nipals_segments", component_selection = "minimum", max_steps = 30L, full_path = FALSE, scoring = "rmse", combination_method = "union", scale_x = FALSE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1987).
 
 ```r
 library(n4m)
@@ -115,7 +116,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`BiPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8575).
+**JavaScript / WASM (source-verified):** [`BiPLS.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L8640).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

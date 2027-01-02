@@ -6,7 +6,7 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.permdisp` · _Cata
 
 **C ABI:** [`n4m_stats_permdisp`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L544). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`Permdisp(*, n_permutations=999, seed=None, bias_adjust=True, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3132).
+**Python (source-verified):** [`Permdisp(*, n_permutations=999, seed=None, bias_adjust=True, preset='none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3199).
 
 ```python
 from n4m.roles import Permdisp
@@ -16,7 +16,7 @@ result = Permdisp().run(X, groups=groups)
 
 Use one sample per row. Give each row an integer group code.
 
-**R (source-verified):** [`n4m_permdisp(n_permutations = 999L, seed = NULL, bias_adjust = TRUE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1073).
+**R (source-verified):** [`n4m_permdisp(n_permutations = 999L, seed = NULL, bias_adjust = TRUE, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1081).
 
 ```r
 library(n4m)
@@ -36,7 +36,7 @@ result = n4m.procedure('diagnostics.permdisp', X, struct(), [], [], aux);
 
 Use one row per sample and one column per feature. Give a group ID for each row.
 
-**JavaScript / WASM (source-verified):** [`Permdisp.run(X, undefined, { groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3330).
+**JavaScript / WASM (source-verified):** [`Permdisp.run(X, undefined, { groups })`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L3375).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

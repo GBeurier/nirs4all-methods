@@ -61,6 +61,7 @@ struct McuveParams {
     std::int32_t n_runs{1000};                                // N
     double ratio{0.75};                                       // calibration fraction
     std::int32_t top_k{10};
+    double assessment_fraction{0.0};  // Cai et al. when positive
 };
 
 [[nodiscard]] n4m_status_t select_by_mcuve(Context& ctx, const n4m_matrix_view_t& X,

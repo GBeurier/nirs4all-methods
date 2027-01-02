@@ -1220,7 +1220,7 @@ def test_classifier_integer_labels_and_proba_capability(labelled):
     np.testing.assert_array_equal(est.classes_, [10, 20, 30])
     assert set(est.predict(X_test)) <= {10, 20, 30}
     assert hasattr(est, "predict_proba")
-    assert not hasattr(roles.PLSLDA().fit(X, codes), "predict_proba")
+    np.testing.assert_allclose(roles.PLSLDA().fit(X, codes).predict_proba(X).sum(1), 1.0)
     with pytest.raises(N4MError, match="labels"):
         roles.PLSLDA().fit(X, None)
 
@@ -1469,6 +1469,8 @@ def test_conditional_input_requirements_from_the_manifest():
     assert {key for key, entry in entries.items() if entry["required_when"]} == {
         "diagnostics.local_density",
         "diagnostics.paired_bootstrap",
+        "splitters.spxy_fold",
+        "splitters.spxy_g_fold",
         "diagnostics.permanova",
         "diagnostics.spectral_reference_qc",
         "models.genomic.gblup",
@@ -1792,6 +1794,7 @@ def test_selection_outputs(data, labelled):
         "selection.random_frog": [dict(procedure="mse_chain")],
         "selection.spa": [dict(procedure="fixed_length_pls", top_k=2)],
         "selection.vip_spa": [dict(procedure="fixed_length_pls", top_k=2)],
+        "selection.uve": [dict(preset="cai_li_shao_2008")],
         "selection.vissa": [dict(procedure="frequency_top_k", top_k=3)],
     }
     X, y, _, X_target, _ = data
@@ -1830,7 +1833,7 @@ def test_alignment_and_axis_requirements():
 
 @pytest.mark.parametrize(("operator", "positions"), [
     (roles.CropTransformer(start=3, end=18), np.arange(3, 18)),
-    (roles.CropTransformer(start=35, end=-1), np.arange(35, 40)),
+    (roles.CropTransformer(start=35, end=-1), np.arange(35, 39)),
     (roles.CropTransformer(start=35, end=45), np.arange(35, 40)),
     (roles.ResampleTransformer(num_samples=20), np.linspace(0, 1, 20) * 39),
     (roles.ResampleTransformer(num_samples=-1), np.arange(40)),

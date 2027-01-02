@@ -30,7 +30,7 @@ _KBINS_STRATEGIES = {"uniform": 0, "quantile": 1, 0: 0, 1: 1}
 # ignored the target). The C engine's only joint metric is euclidean; nirs4all's
 # SPXY y_metric is a scipy cdist metric with no Mahalanobis kernel here, so both
 # string aliases route to the euclidean-Y code. Use "x_only" for pure KS.
-_SPXY_Y_METRICS = {"x_only": 0, "euclidean": 1, "mahalanobis": 1, 0: 0, 1: 1, 2: 2}
+_SPXY_Y_METRICS = {"x_only": 0, "euclidean": 1, "mahalanobis": 1, "hamming": 2, 0: 0, 1: 1, 2: 2}
 _SPXY_GROUP_AGGREGATIONS = {"mean": 0, "median": 1, 0: 0, 1: 1}
 
 
@@ -81,7 +81,10 @@ class KennardStoneSplitter(_SplitHandle):
     of pairwise Euclidean distance.
     """
 
-    def __init__(self, test_size: float = 0.25):
+    def __init__(self, test_size: float = 0.25, *, metric: str = "euclidean",
+                 pca_components: float = 0):
+        self.metric = metric
+        self.pca_components = pca_components
         super().__init__()
         self.test_size = float(test_size)
         self._C_PREFIX = "n4m_model_selection_kennard_stone"
@@ -96,7 +99,13 @@ class KennardStoneSplitter(_SplitHandle):
         )
         return h
 
-    def split(self, X) -> Tuple[np.ndarray, np.ndarray]:
+    def split(self, X, y=None, groups=None) -> Tuple[np.ndarray, np.ndarray]:
+        if self.metric != "euclidean" or self.pca_components:
+            from n4m.roles import KennardStone
+
+            role = KennardStone(test_size=self.test_size, metric=self.metric,
+                           pca_components=self.pca_components)
+            return next(role.split(X))
         X = as_f64_2d(X)
         self._ensure_handle()
         x_view = numpy_to_view(X)
@@ -111,7 +120,10 @@ class KennardStoneSplitter(_SplitHandle):
 class SPXYSplitter(_SplitHandle):
     """SPXY (Sample set Partitioning based on X and Y) train/test split."""
 
-    def __init__(self, test_size: float = 0.25):
+    def __init__(self, test_size: float = 0.25, *, metric: str = "euclidean",
+                 pca_components: float = 0):
+        self.metric = metric
+        self.pca_components = pca_components
         super().__init__()
         self.test_size = float(test_size)
         self._C_PREFIX = "n4m_model_selection_spxy"
@@ -124,7 +136,13 @@ class SPXYSplitter(_SplitHandle):
         )
         return h
 
-    def split(self, X, y) -> Tuple[np.ndarray, np.ndarray]:
+    def split(self, X, y, groups=None) -> Tuple[np.ndarray, np.ndarray]:
+        if self.metric != "euclidean" or self.pca_components:
+            from n4m.roles import SPXY
+
+            role = SPXY(test_size=self.test_size, metric=self.metric,
+                           pca_components=self.pca_components)
+            return next(role.split(X, y))
         X = as_f64_2d(X)
         y = as_f64_2d(y)
         self._ensure_handle()
@@ -144,11 +162,21 @@ class SPXYFoldSplitter(_SplitHandle):
     _C_PREFIX = "n4m_model_selection_spxy_fold"
     n_splits_value = _N_SPLITS_VALUE
 
-    def __init__(self, n_splits: int = 5, y_metric: str | int = "mahalanobis"):
+    def __init__(self, n_splits: int = 5, y_metric: str | int = "mahalanobis",
+                 *, x_only: bool = False, metric: str = "euclidean", pca_components: float = 0):
         super().__init__()
         self.n_splits = int(n_splits)
         try:
+            if y_metric is None:
+                raise ValueError("y_metric=None is ambiguous. Use x_only=True.")
+            self.metric = metric
+            self.pca_components = pca_components
+            self.x_only = x_only
             self.y_metric = _SPXY_Y_METRICS[y_metric]
+            if x_only:
+                if self.y_metric == 2:
+                    raise ValueError("x_only=True conflicts with Hamming response distances")
+                self.y_metric = 0
         except KeyError as exc:
             raise ValueError(f"Unknown SPXY y_metric: {y_metric!r}") from exc
 
@@ -163,7 +191,7 @@ class SPXYFoldSplitter(_SplitHandle):
         )
         return h
 
-    def get_n_splits(self) -> int:
+    def get_n_splits(self, X=None, y=None, groups=None) -> int:
         out = ctypes.c_int32()
         check(
             lib.n4m_model_selection_spxy_fold_n_splits(self._ensure_handle(), ctypes.byref(out)),
@@ -172,6 +200,8 @@ class SPXYFoldSplitter(_SplitHandle):
         return int(out.value)
 
     def split_fold(self, X, y, fold_idx: int) -> Tuple[np.ndarray, np.ndarray]:
+        if self.metric != "euclidean" or self.pca_components or self.y_metric == 0:
+            return list(self.split(X, y))[fold_idx]
         X = as_f64_2d(X)
         # SPXY now uses the Y distance (y_metric -> use_y=1), so y must be a
         # column (n, 1): as_f64_2d promotes a 1-D y to (1, n), which mismatches
@@ -190,7 +220,16 @@ class SPXYFoldSplitter(_SplitHandle):
         )
         return _copy_split_result(result)
 
-    def split(self, X, y):
+    def split(self, X, y=None, groups=None):
+        if self.metric != "euclidean" or self.pca_components or self.y_metric == 0:
+            from n4m.roles import SPXYFold
+
+            role = SPXYFold(
+                n_splits=self.n_splits, metric=self.metric, pca_components=self.pca_components,
+                y_metric=("x_only", "euclidean", "hamming")[self.y_metric],
+            )
+            yield from role.split(X, y, groups)
+            return
         for fold_idx in range(self.get_n_splits()):
             yield self.split_fold(X, y, fold_idx)
 
@@ -206,11 +245,21 @@ class SPXYGroupFoldSplitter(_SplitHandle):
         n_splits: int = 5,
         y_metric: str | int = "mahalanobis",
         aggregation: str | int = "mean",
+        *, x_only: bool = False, metric: str = "euclidean", pca_components: float = 0,
     ):
         super().__init__()
         self.n_splits = int(n_splits)
         try:
+            if y_metric is None:
+                raise ValueError("y_metric=None is ambiguous. Use x_only=True.")
+            self.metric = metric
+            self.pca_components = pca_components
+            self.x_only = x_only
             self.y_metric = _SPXY_Y_METRICS[y_metric]
+            if x_only:
+                if self.y_metric == 2:
+                    raise ValueError("x_only=True conflicts with Hamming response distances")
+                self.y_metric = 0
             self.aggregation = _SPXY_GROUP_AGGREGATIONS[aggregation]
         except KeyError as exc:
             raise ValueError(f"Unknown SPXY group parameter: {exc.args[0]!r}") from exc
@@ -228,7 +277,7 @@ class SPXYGroupFoldSplitter(_SplitHandle):
         )
         return h
 
-    def get_n_splits(self) -> int:
+    def get_n_splits(self, X=None, y=None, groups=None) -> int:
         out = ctypes.c_int32()
         check(
             lib.n4m_model_selection_spxy_g_fold_n_splits(self._ensure_handle(), ctypes.byref(out)),
@@ -237,6 +286,8 @@ class SPXYGroupFoldSplitter(_SplitHandle):
         return int(out.value)
 
     def split_fold(self, X, y, groups, fold_idx: int) -> Tuple[np.ndarray, np.ndarray]:
+        if self.metric != "euclidean" or self.pca_components or self.y_metric == 0:
+            return list(self.split(X, y, groups))[fold_idx]
         X = as_f64_2d(X)
         # SPXY uses the Y distance (use_y=1): y must be a column (n, 1); a 1-D y
         # promoted to (1, n) by as_f64_2d would mismatch X's n rows.
@@ -257,7 +308,17 @@ class SPXYGroupFoldSplitter(_SplitHandle):
         )
         return _copy_split_result(result)
 
-    def split(self, X, y, groups):
+    def split(self, X, y=None, groups=None):
+        if self.metric != "euclidean" or self.pca_components or self.y_metric == 0:
+            from n4m.roles import SPXYGroupFold
+
+            role = SPXYGroupFold(
+                n_splits=self.n_splits, metric=self.metric, pca_components=self.pca_components,
+                y_metric=("x_only", "euclidean", "hamming")[self.y_metric],
+                aggregation=("mean", "median")[self.aggregation],
+            )
+            yield from role.split(X, y, groups)
+            return
         for fold_idx in range(self.get_n_splits()):
             yield self.split_fold(X, y, groups, fold_idx)
 
@@ -284,7 +345,7 @@ class KMeansSplitter(_SplitHandle):
         )
         return h
 
-    def split(self, X) -> Tuple[np.ndarray, np.ndarray]:
+    def split(self, X, y=None, groups=None) -> Tuple[np.ndarray, np.ndarray]:
         X = as_f64_2d(X)
         result = SplitResult()
         check(
@@ -377,7 +438,7 @@ class BinnedStratifiedGroupKFoldSplitter(_SplitHandle):
         )
         return h
 
-    def get_n_splits(self) -> int:
+    def get_n_splits(self, X=None, y=None, groups=None) -> int:
         out = ctypes.c_int32()
         check(
             lib.n4m_model_selection_binned_strat_group_kfold_n_splits(
@@ -463,7 +524,7 @@ class SPlitSplitter(_SplitHandle):
         )
         return h
 
-    def split(self, X) -> Tuple[np.ndarray, np.ndarray]:
+    def split(self, X, y=None, groups=None) -> Tuple[np.ndarray, np.ndarray]:
         X = as_f64_2d(X)
         result = SplitResult()
         check(

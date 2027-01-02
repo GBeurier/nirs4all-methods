@@ -104,9 +104,7 @@ n4m_status_t require_rowmajor_f64_mut(n4m_matrix_view_t& v,
 }
 
 bool family_is_valid(n4m_pp_wavelet_family_t f) {
-    return f == N4M_PP_WAVELET_HAAR  || f == N4M_PP_WAVELET_DB4 ||
-           f == N4M_PP_WAVELET_SYM4  || f == N4M_PP_WAVELET_COIF1 ||
-           f == N4M_PP_WAVELET_DB2;
+    return n4m_wavelet_filter_length(static_cast<n4m_wavelet_family_t>(f)) > 0;
 }
 
 bool mode_is_valid(n4m_pp_wavelet_boundary_t m) {

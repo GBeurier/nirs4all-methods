@@ -31,7 +31,7 @@ using selpls::Matrix;
 // 'manual', segments); `segments` lists the 0-based test rows of each
 // segment and covers every row once.
 std::vector<double> pls_val_rmse(const Matrix& X, const Matrix& Y, std::int64_t lv,
-                                 const std::vector<std::vector<std::int64_t>>& segments);
+                                 const std::vector<std::vector<std::int64_t>>& segments, bool scale_x = false);
 
 struct FirstMinimum {
     std::int64_t components{0};  // 1-based

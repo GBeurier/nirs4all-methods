@@ -11,14 +11,14 @@ SPXY (Sample set Partitioning based on X and Y) train/test split.
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
 | `test_size` | `double` | `0.25` | Fraction of observations assigned to the held-out partition. Minimum `0.0`. Maximum `1.0`. |
-| `metric` | `enum` | `"euclidean"` | Use Euclidean distance, absolute differences summed over predictors or one minus cosine similarity. Values are `euclidean`, `manhattan`, `cosine`. |
-| `pca_components` | `int` | `0` | Project the split design onto this many centered principal components before computing distances. Zero keeps all original columns. Minimum `0`. |
+| `metric` | `enum` | `"euclidean"` | Choose Euclidean, Manhattan, cosine, correlation (one minus Pearson correlation), Chebyshev (largest absolute difference) or Mahalanobis. For Mahalanobis use Euclidean distance on PC scores divided by their sample standard deviations, as in [prospectr](https://rdrr.io/cran/prospectr/man/kenStone.html). For $n$ rows and $p$ columns, discard eigenvalues at or below machine precision times $\max(n,p)$ times the largest eigenvalue. This uses a pseudoinverse for singular data. With $n-1$ components, as when $p \ge n$, all rows are equally distant, so the method asks for a smaller `pca_components`. Correlation is refused on PC scores, where it would depend on their arbitrary signs. Values are `euclidean`, `manhattan`, `cosine`, `correlation`, `chebyshev`, `mahalanobis`. |
+| `pca_components` | `double` | `0` | Zero uses all dimensions. A positive integer fixes the centered PCA dimension. A fraction strictly between zero and one keeps the shortest prefix reaching that share of total variance. Minimum `0`. |
 
 ## API and bindings
 
 **C ABI:** [`n4m_model_selection_spxy_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L86) · [`n4m_model_selection_spxy_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L88) · [`n4m_model_selection_spxy_split`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h#L89). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python (source-verified):** [`SPXY(*, test_size=0.25, metric='euclidean', pca_components=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L9442).
+**Python (source-verified):** [`SPXY(*, test_size=0.25, metric='euclidean', pca_components=0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L10049).
 
 ```python
 from n4m.roles import SPXY
@@ -28,7 +28,7 @@ folds = list(SPXY().split(X, y))
 
 Use one sample per row. Put the corresponding measured responses in y.
 
-**R (source-verified):** [`n4m_spxy(test_size = 0.25, metric = "euclidean", pca_components = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2195).
+**R (source-verified):** [`n4m_spxy(test_size = 0.25, metric = "euclidean", pca_components = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2203).
 
 ```r
 library(n4m)
@@ -48,7 +48,7 @@ folds = result.folds;  % Add 1 to train and test indices before indexing X.
 
 Use one row per sample and one column per feature. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`SPXY.split(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10203).
+**JavaScript / WASM (source-verified):** [`SPXY.split(X, y)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L10278).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";
@@ -90,7 +90,7 @@ Calibration/validation partitioning that covers both spectra and reference-value
 
 ### Limits and validation
 
-The split uses all responses, so reserve a separate blind test set. `n4m.roles.SPXY` accepts a vector or a matrix. For one response, `n4m.model_selection.splitters.SPXY` requires shape `(n_samples, 1)`.
+The split uses all responses, so reserve a separate blind test set. `n4m.roles.SPXY` accepts a vector or a matrix. For one response, `n4m.model_selection.splitters.SPXY` requires shape `(n_samples, 1)`. Python roles accept `split(X, y, groups)`. Ignore groups. A response vector or matrix aligned with X is required.
 
 ### Implementation
 

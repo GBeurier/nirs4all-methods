@@ -1169,3 +1169,58 @@ diagnostics.preflight_factor_association:
     seed: Seed for the target permutation sequence.
   reference_notes: Unrestricted permutations require exchangeable units. Repeated scans of one physical specimen violate that
     assumption.
+
+diagnostics.model_comparison:
+  purpose: Test differences between model scores measured on the same experimental units.
+  when_to_use: >-
+    Supply one row per matched unit, one column per model. Compare two models by paired t for
+    independent, approximately normal differences or Wilcoxon for symmetric differences. Folds
+    sharing training rows are dependent. Use the approximate corrected t for repeated random splits
+    with a common test to training size ratio. Use McNemar on two correctness indicators per independent
+    case, and Friedman for three or more models on independent data sets. Predefine the control or
+    family of contrasts before inspecting ranks.
+  principle: >-
+    Return the statistic and two-sided p-value for paired tests. For Friedman, rank each row
+    from smallest to largest with midranks, and report both the chi-square and Iman–Davenport F
+    upper tails. Compare mean ranks after the omnibus test. Smaller ranks indicate smaller scores,
+    which are preferable only for losses.
+  mathematics: |-
+    For $n$ pairs let $d_i=x_{i1}-x_{i2}$, with mean $\bar d$ and sample variance $s^2$.
+    The t statistic is $\bar d / [s\sqrt{1/n+q}]$ with $n-1$ degrees of freedom.
+    Use $q=0$ for independent pairs and $q=n_{test}/n_{train}$ for the Nadeau–Bengio correction.
+
+    Wilcoxon returns the smaller positive or negative rank sum of $|d_i|$. The exact null flips
+    each nonzero sign with equal probability. Otherwise standardize the positive sum about half
+    the rank total, with variance one quarter of the sum of squared random ranks. Pratt excludes
+    zero ranks from these moments. With zsplit, split their mass equally and include them in the variance.
+
+    For McNemar let $b,c$ be discordant counts and $m=b+c$. Double the lower binomial tail
+    at $\min(b,c)$ for $m$ fair trials and cap at one. Mid-p subtracts one point probability,
+    or half of it from one when $b=c$ ([Fagerland et al., 2013](https://doi.org/10.1186/1471-2288-13-91)).
+    The asymptotic statistic is $\max(0,|b-c|-h)^2/m$ on one degree of freedom, with $h=1$ for
+    continuity correction and zero otherwise.
+
+    For $k$ models let $R_j$ denote the mean rank of model $j$ and $t$ each tie group size across rows.
+    Divide $12n\sum_j(R_j-(k+1)/2)^2/[k(k+1)]$ by $1-\sum(t^3-t)/[n(k^3-k)]$
+    to get $Q$ with $k-1$ degrees of freedom. Compare $(n-1)Q/[n(k-1)-Q]$ to F with
+    $k-1$ and $(k-1)(n-1)$ degrees of freedom. For $z=|R_i-R_j|/\sqrt{k(k+1)/(6n)}$
+    use the infinite degrees of freedom studentized range tail at $\sqrt{2}z$ (Nemenyi), or
+    Holm's step-down adjustment of two-sided normal tails.
+  quantitative: true
+  parameters:
+    test: Choose paired_t (default), corrected_t, wilcoxon, mcnemar or friedman.
+    test_train_ratio: Positive ratio of test rows to training rows for corrected_t.
+    zero_method: Drop zeros (wilcox), rank but omit them (pratt), or share their ranks (zsplit).
+    method: Auto uses exact sign flips up to 50 pairs, or 13 with ties or zeros. Force exact up to 200 pairs or use asymptotic.
+    correction: Move the asymptotic signed rank statistic half a unit toward its null mean.
+    mcnemar_method: Choose exact, mid_p, corrected or uncorrected.
+    posthoc: Choose none, nemenyi or holm. The result pairs identify rows of adjusted_p_values.
+    control: Zero-based control column for Holm. Minus one requests all pairs.
+  reference_notes: >-
+    Compare [Nadeau and Bengio (2003)](https://doi.org/10.1023/A:1024068626366)
+    and [Demšar (2006), Table 6](https://www.jmlr.org/papers/v7/demsar06a.html).
+    The latter data contain ties. Midranks and the tie correction affect the omnibus statistic.
+  validation: >-
+    Sixteen designs checked against SciPy, statsmodels and scikit-posthocs gave a largest absolute
+    difference below 1.25 × 10⁻¹⁴. R stats also checks paired t, McNemar, Friedman and Holm.
+    P-values depend on the sampling design and do not measure effect size.

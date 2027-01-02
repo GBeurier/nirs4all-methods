@@ -6,7 +6,7 @@ _Namespace_: **`n4m.estimators.neural`** · _Fully-qualified_: `n4m.estimators.n
 
 **C ABI:** no standalone exported symbol is declared for this method.
 
-**Python (source-verified):** [`MultibranchRegressor(*, branch_kinds=(), branch_shapes=(), filters=4, kernel_size=5, pool_size=2, embedding_dim=8, head_hidden=8, epochs=100, batch_size=16, learning_rate=0.01, weight_decay=0.0001, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4672).
+**Python (source-verified):** [`MultibranchRegressor(*, branch_kinds=(), branch_shapes=(), filters=4, kernel_size=5, pool_size=2, embedding_dim=8, head_hidden=8, epochs=100, batch_size=16, learning_rate=0.01, weight_decay=0.0001, seed=None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4757).
 
 ```python
 from n4m.roles import MultibranchRegressor
@@ -19,7 +19,7 @@ transformed = model.transform(X_new)
 
 Use one sample per row. Put the corresponding measured responses in y_train. Keep the same columns for new samples in X_new.
 
-**R (source-verified):** [`n4m_multibranch_regressor(branch_kinds = c(), branch_shapes = c(), filters = 4L, kernel_size = 5L, pool_size = 2L, embedding_dim = 8L, head_hidden = 8L, epochs = 100L, batch_size = 16L, learning_rate = 0.01, weight_decay = 0.0001, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1355).
+**R (source-verified):** [`n4m_multibranch_regressor(branch_kinds = c(), branch_shapes = c(), filters = 4L, kernel_size = 5L, pool_size = 2L, embedding_dim = 8L, head_hidden = 8L, epochs = 100L, batch_size = 16L, learning_rate = 0.01, weight_decay = 0.0001, seed = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1363).
 
 ```r
 library(n4m)
@@ -43,7 +43,7 @@ model.close();
 
 Use training and new spectra with the same columns in the same order. Match the response to the sample rows.
 
-**JavaScript / WASM (source-verified):** [`MultibranchRegressor.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5021).
+**JavaScript / WASM (source-verified):** [`MultibranchRegressor.fit(X_train, y_train)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/src/estimatorRolesGenerated.ts#L5084).
 
 ```javascript
 import * as n4m from "@nirs4all/methods";

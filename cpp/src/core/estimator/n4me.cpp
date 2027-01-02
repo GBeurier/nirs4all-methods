@@ -173,7 +173,7 @@ n4m_status_t encode_state(n4m_context_t* ctx, const n4m_estimator_s& est,
             for (double v : doubles) w.f64(v);
         }
     }
-    w.u64(est.adapter->capabilities());
+    w.u64(est.adapter->state_capabilities());
     w.u64(static_cast<std::uint64_t>(est.adapter->n_features_in()));
     w.u64(static_cast<std::uint64_t>(est.adapter->n_outputs()));
     w.u32(static_cast<std::uint32_t>(blocks.size()));
@@ -309,7 +309,7 @@ n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::s
     n4m_status_t st = est->adapter->load_state(ctx, est->params, blocks);
     if (st == N4M_OK) st = est->adapter->check_params(ctx, est->params);
     if (st != N4M_OK) return st;
-    if (est->adapter->capabilities() != caps ||
+    if (est->adapter->state_capabilities() != caps ||
         static_cast<std::uint64_t>(est->adapter->n_features_in()) != n_features ||
         static_cast<std::uint64_t>(est->adapter->n_outputs()) != n_outputs) {
         return corrupt(ctx, "N4ME header does not match the decoded state");
