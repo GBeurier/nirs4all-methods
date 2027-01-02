@@ -118,10 +118,12 @@ n4m_status_t kinship(const Lineage& tree, const Founding& base, Kinship& result)
             const auto [u, v] = tree.shares[i];
             const double* a = link.mother == unknown ? nullptr : &A[link.mother * n];
             const double* b = link.father == unknown ? nullptr : &A[link.father * n];
+            // Complete one row at a time: older individuals from the rows of
+            // the parents, younger ones from their own parents in this row.
+            double* row = &A[i * n];
             for (size_t h = 0; h < k; ++h) {
                 const size_t j = tree.order[h];
-                const double value = (a ? u * a[j] : 0) + (b ? v * b[j] : 0);
-                A[i * n + j] = A[j * n + i] = value;
+                row[j] = (a ? u * a[j] : 0) + (b ? v * b[j] : 0);
             }
             // Heterozygosity of the cross itself, half of it is lost at each
             // selfed generation. `rest` is the variance left by the parents
@@ -149,7 +151,14 @@ n4m_status_t kinship(const Lineage& tree, const Founding& base, Kinship& result)
             }
             const double left = std::exp2(-link.selfed);
             heterozygosity[i] = cross * left;
-            A[i * n + i] = 2 - heterozygosity[i];
+            row[i] = 2 - heterozygosity[i];
+            for (size_t h = k + 1; h < n; ++h) {
+                const size_t j = tree.order[h];
+                const auto [mother, father, selfed] = tree.links[j];
+                const auto [x, y] = tree.shares[j];
+                row[j] = (mother == unknown ? 0 : x * row[mother])
+                         + (father == unknown ? 0 : y * row[father]);
+            }
             out.inbreeding[i] = 1 - heterozygosity[i];
             out.mendelian[i] = cross * (1 - left) + rest;
         }
@@ -281,20 +290,62 @@ n4m_status_t single_step(Vector& A,
                 for (size_t j = 0; j < i; ++j)
                     joint[j * g + i] = joint[i * g + j];
         }
-        // B = A22^-1 A2., then H = A + B'(G* - A22) B over all individuals.
-        Vector B(area(g, n)), change(B.size());
-        for (size_t i = 0; i < g; ++i)
-            std::copy_n(&A[genotyped[i] * n], n, &B[i * n]);
-        for (bool transpose : {false, true})
-            spd::solve(root.data(), g, g, B.data(), n, n, transpose);
-        for (size_t i = 0; i < joint.size(); ++i)
-            joint[i] -= A22[i];
-        using namespace linalg;
-        gemm(Trans_No, Trans_No, g, n, g, 1, joint.data(), g, B.data(), n, 0, change.data(), n);
-        gemm(Trans_Yes, Trans_No, n, n, g, 1, B.data(), n, change.data(), n, 1, A.data(), n);
+        // Genotyped individuals take the joint relationship G*. With
+        // B = A22^-1 A21 the others get H21 = G* B and H11 = A11 + B'(G* - A22) B.
+        std::vector<char> typed(n);
+        for (size_t i = 0; i < g; ++i) {
+            require(genotyped[i] < n && !typed[genotyped[i]]);
+            typed[genotyped[i]] = 1;
+        }
+        Indices others;
         for (size_t i = 0; i < n; ++i)
-            for (size_t j = 0; j < i; ++j)
-                A[i * n + j] = A[j * n + i] = (A[i * n + j] + A[j * n + i]) / 2;
+            if (!typed[i])
+                others.push_back(i);
+        const size_t m = others.size();
+        for (size_t i = 0; i < g; ++i)
+            for (size_t j = 0; j < g; ++j)
+                A[genotyped[i] * n + genotyped[j]] = (joint[i * g + j] + joint[j * g + i]) / 2;
+        if (m) {
+            Vector B(area(g, m)), change(B.size());
+            for (size_t i = 0; i < g; ++i)
+                for (size_t j = 0; j < m; ++j)
+                    B[i * m + j] = A[genotyped[i] * n + others[j]];
+            for (bool transpose : {false, true})
+                spd::solve(root.data(), g, g, B.data(), m, m, transpose);
+            for (size_t i = 0; i < joint.size(); ++i)
+                joint[i] -= A22[i];
+            using namespace linalg;
+            gemm(Trans_No, Trans_No, g, m, g, 1, joint.data(), g, B.data(), m, 0, change.data(), m);
+            for (size_t i = 0; i < g; ++i)
+                for (size_t j = 0; j < m; ++j) {
+                    const size_t r = genotyped[i], c = others[j];
+                    A[r * n + c] = A[c * n + r] = A[r * n + c] + change[i * m + j];
+                }
+            // The lower triangle only, in bands of rows.
+            constexpr size_t band = 128;
+            Vector part(area(std::min(band, m), m));
+            for (size_t first = 0; first < m; first += band) {
+                const size_t rows = std::min(band, m - first), columns = first + rows;
+                gemm(Trans_Yes,
+                     Trans_No,
+                     rows,
+                     columns,
+                     g,
+                     1,
+                     &B[first],
+                     m,
+                     change.data(),
+                     m,
+                     0,
+                     part.data(),
+                     m);
+                for (size_t i = 0; i < rows; ++i)
+                    for (size_t j = 0; j <= first + i; ++j) {
+                        const size_t r = others[first + i], c = others[j];
+                        A[r * n + c] = A[c * n + r] = A[r * n + c] + part[i * m + j];
+                    }
+            }
+        }
         failure = Mismatch::none;
     });
 }

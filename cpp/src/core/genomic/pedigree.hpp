@@ -50,7 +50,7 @@ struct Blend {
 };
 enum class Mismatch { none, pedigree, scale, genomic };
 // A is n by n, G is g by g, `genotyped` holds the rows of G in A. The result
-// replaces A. O(n^2*g) work and at most 3*n*g + n*n + 3*g*g doubles.
+// replaces A. O(n^2*g) work and at most 3*(n-g)*g + 128*n + 4*g*g doubles.
 n4m_status_t single_step(
     Vector& A, const Vector& G, const Indices& genotyped, const Blend&, Mismatch& failure) noexcept;
 }  // namespace n4m::core::genomic
