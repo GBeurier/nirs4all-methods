@@ -52,6 +52,8 @@ PYTHONS = {
     "model_selection.fanova": "CAMPAIGN_FANOVA_PYTHON",
     "models.multiblock.on_pls": "CAMPAIGN_NUMPY126_PYTHON",
     "filters.correlation": "CAMPAIGN_BACKEND_PYTHON",
+    "diagnostics.genomic.panel_stability": "CAMPAIGN_PARTIAL_PYTHON",
+    "utilities.genomic.candidate_rank": "CAMPAIGN_PARTIAL_PYTHON",
 }
 
 
@@ -234,6 +236,8 @@ def command(
             if spec.get("version") in {"0.16.0", "7.0-1"}
             else "CAMPAIGN_R_MDAT015_LIBS"
         )
+        if ".genomic." in method or method == "models.mixed.mixed_model":
+            libs = "CAMPAIGN_REFERENCE_R_LIBS"
         env["R_LIBS"] = env.get(
             libs, env.get("CAMPAIGN_REFERENCE_R_LIBS", env.get("R_LIBS", ""))
         )
@@ -243,6 +247,7 @@ def command(
             str(HERE / "references.R"),
             *args,
             cases.PACKAGES[method],
+            str(ROOT),
         ]
     if host == "JavaScript":
         return [

@@ -18,7 +18,7 @@ set.seed(0)
 
 values <- function(name) readBin(name, "double", file.size(name) / 8)
 X <- matrix(values("x"), n, p, byrow = TRUE)
-if (file.exists("target")) B <- matrix(values("target"), n, p, byrow = TRUE)
+if (file.exists("target")) B <- matrix(values("target"), ncol = p, byrow = TRUE)
 labels <- as.integer(values("labels"))
 G <- as.integer(values("groups"))
 if (method == "model_selection.mixed_effects") G <- factor(G)
@@ -36,6 +36,26 @@ da <- method == "models.classification.pls_da"
 backward <- method == "selection.bipls"
 components <- if (backward) 10 else 2
 scaled <- method == "models.multiblock.mb_pls_standardized_simpls"
+
+if (method %in% c("models.mixed.mixed_model", "models.genomic.hybrid_gblup"))
+    source(file.path(args[6], "parity/genomic/stock_fits.R"))
+if (method == "models.mixed.mixed_model") {
+    dat <- data.frame(y, treatment = factor(labels), block = factor(G))
+    ctl <- mixed_lmer_control()
+}
+if (method == "models.genomic.hybrid_gblup") {
+    h <- data.frame(i = c(labels + 1L, seq_len(nrow(B))), j = c(G + 1L, seq_len(nrow(B))),
+        y = c(y, rep(NA_real_, nrow(B))))
+    cols <- seq_len(p / 2)
+    ctl <- hybrid_control()
+}
+if (package == "gaston") {
+    RcppParallel::setThreadOptions(numThreads = 1L)
+    options(gaston.auto.set.stats = FALSE)
+    bed <- gaston::as.bed.matrix(X)
+    chr <- as.integer(values("axis")) + 1L
+    bed@snps$chr <- chr
+}
 
 calculate <- function() switch(method,
     diagnostics.approximate_press =
@@ -99,6 +119,35 @@ calculate <- function() switch(method,
     models.ensembles.componentwise_boosting =
         predict(mboost::glmboost(X, y, center = TRUE,
             control = mboost::boost_control(mstop = 100, nu = .1)), newdata = X),
+    models.genomic.gblup =,
+    models.genomic.rkhs = {
+        # Factor once per genotype, then expand to the replicated plot design.
+        markers <- X[!duplicated(G), ]
+        freq <- colMeans(markers) / 2
+        Z <- sweep(rbind(markers, B), 2, 2 * freq) / sqrt(2 * sum(freq * (1 - freq)))
+        train <- seq_len(nrow(markers))
+        test <- nrow(markers) + seq_len(nrow(B))
+        if (method == "models.genomic.rkhs") {
+            K <- exp(-as.matrix(dist(Z))^2)
+            eig <- eigen(K[train, train], symmetric = TRUE)
+            keep <- eig$values > length(train) * .Machine$double.eps * eig$values[1]
+            V <- eig$vectors[, keep, drop = FALSE]
+            d <- sqrt(eig$values[keep])
+            Z <- rbind(sweep(V, 2, d, "*"), sweep(K[test, train] %*% V, 2, d, "/"))
+        }
+        Z <- 10 * Z
+        fit <- rrBLUP::mixed.solve(y, Z = Z[G + 1L, ], method = "REML")
+        drop(fit$beta) + drop(Z[test, ] %*% fit$u)
+    },
+    models.genomic.hybrid_gblup = {
+        z <- parent_design(X[match(seq_len(nrow(B)), h$i), cols],
+            X[match(seq_len(nrow(B)), h$j), -cols], h)
+        hybrid_stock(h, z$m, z$f, z$s, is.na(h$y), ctl)
+    },
+    models.mixed.mixed_model = {
+        fit <- lme4::lmer(y ~ treatment + (1 | block), dat, REML = TRUE, control = ctl)
+        c(lme4::VarCorr(fit)$block[1], sigma(fit)^2)
+    },
     models.heads.pls_cox =
         predict(plsRcox::coxplsDR(X, time = y[, 1], event = y[, 2], ncomp = 2L,
             scaleX = TRUE, scaleY = FALSE, modepls = "regression", allres = TRUE,
@@ -191,6 +240,25 @@ calculate <- function() switch(method,
     selection.ga = plsVarSel::ga_pls(y, X),
     selection.enpls_fs =
         enpls::enpls.fs(x = X, y = y, parallel = 1L, maxcomp = 2L, reptimes = 5L),
+    selection.genomic.marker_qc = {
+        snps <- gaston::set.hwe(gaston::set.stats(bed), method = "exact")@snps
+        which(apply(X, 2, var) > 0 & snps$maf >= 0.1 & snps$callrate == 1 &
+            snps$hwe >= 0.01) - 1L
+    },
+    selection.genomic.ld_prune = {
+        stats <- gaston::set.stats(bed)
+        kept <- integer()
+        for (loci in split(seq_len(p), chr)) {
+            r2 <- gaston::LD(stats, lim = range(loci))
+            local <- integer()
+            for (j in seq_along(loci)) {
+                prior <- local[j - local < 50]
+                if (!any(r2[j, prior] > 0.8)) local <- c(local, j)
+            }
+            kept <- c(kept, loci[local])
+        }
+        kept - 1L
+    },
     selection.ipw =
         plsVarSel::ipw_pls(y, X, ncomp = 10, no.iter = 10, IPW.threshold = .01, scale = TRUE),
     selection.rep =

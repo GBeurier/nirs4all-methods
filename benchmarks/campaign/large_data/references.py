@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import os
+import platform
 from collections.abc import Callable
 from importlib.metadata import PackageNotFoundError, version
 
@@ -23,6 +24,7 @@ from benchmarks.campaign.large_data.cases import (
     PACKAGES,
     SEARCHES,
     Data,
+    _panels,
     options,
     reference_spec,
 )
@@ -31,6 +33,8 @@ from parity import synthesis_reference as syn
 
 
 def package_version(method: str) -> str:
+    if PACKAGES[method] == "Python":
+        return platform.python_version()
     try:
         return version(PACKAGES[method])
     except PackageNotFoundError:
@@ -42,6 +46,17 @@ Call = Callable[[], object]
 
 def reference(method: str, data: Data) -> Call:
     x, y, *_ = data
+    if ".genomic." in method:
+        return _breeding(method, data)
+    if method == "diagnostics.model_comparison":
+        from parity import model_comparison_reference
+
+        params, _ = options(method, data)
+        if params["posthoc"] == "nemenyi":
+            import scikit_posthocs  # noqa: F401
+        else:
+            from statsmodels.stats.multitest import multipletests  # noqa: F401
+        return lambda: model_comparison_reference.reference(x, params)
     name = method.rsplit(".", 1)[-1]
     if method in (
         "aom_pop.aom_chain_fixed_fit",
@@ -95,6 +110,74 @@ def reference(method: str, data: Data) -> Call:
         "utilities": _selection_and_utilities,
     }[family]
     return factory(method, data)
+
+
+def _breeding(method: str, data: Data) -> Call:
+    from benchmarks.cross_binding.breeding_references import python_stock, relationship
+
+    ref = reference_spec(method)["id"]
+    params, kwargs = options(method, data)
+    x, y, trials, genotype, _, _ = data
+    if ref == "scipy-panel-jaccard":
+        from scipy.spatial.distance import jaccard  # noqa: F401
+
+        panels, inputs = _panels(data)
+
+        def stability():
+            out = python_stock(ref, params, dict(X=panels, **inputs), {})
+            # Recorded Monte Carlo draws include the observation in the tail test.
+            null = out["null_means"]
+            out["upper_tail"] = (1 + np.count_nonzero(null >= out["mean"] - 1e-12)) / (
+                1 + len(null)
+            )
+            out["excess"] = out["mean"] - null.mean()
+            out["inclusion"] = out["inclusion"][:, None]
+            out["null_means"] = null[:, None]
+            return out
+
+        return stability
+    if ref == "scipy-candidate-rank":
+        return lambda: python_stock(ref, params, dict(X=x, **kwargs), {})
+    if ref == "python-inbred-enumeration":
+
+        def parents():
+            families = []
+            for start in range(0, len(x), 20):
+                rows = slice(start, start + 20)
+                factors = {k: v[rows] for k, v in kwargs["factors"].items()}
+                families.append(
+                    python_stock(ref, params, {"X": x[rows], "factors": factors}, {})
+                )
+            return {k: np.vstack([f[k] for f in families]) for k in families[0]}
+
+        return parents
+
+    if ref != "numpy-two-stage-joint":
+        raise KeyError(method)
+
+    def joint():
+        # Plot-space GLS from breeding_references.dense, with arbitrary trial sizes.
+        block, residual = params["stage_variance"]
+        blocks = kwargs["factors"]["block"].astype(int)
+        ids = blocks * (1 + trials.max()) + trials
+        design = np.eye(1 + trials.max())[trials]
+        markers = x[np.unique(genotype, return_index=True)[1]]
+        kernel = params["variance"][0] * relationship(markers)
+        cross = kernel[:, genotype]
+        v = cross[genotype] + block * np.equal.outer(ids, ids)
+        v[np.diag_indices(len(y))] += residual / kwargs["sample_weight"]
+        w = np.linalg.solve(v, np.column_stack((design, cross.T)))
+        fixed = w[:, : design.shape[1]]
+        cov = np.linalg.inv(design.T @ fixed)
+        beta = cov @ (fixed.T @ y)
+        h = design - (cross @ fixed)[genotype]
+        random = w[:, design.shape[1] :]
+        mean = design @ beta + (random.T @ (y - design @ beta))[genotype]
+        pev = kernel.diagonal() - np.einsum("ij,ji->i", cross, random)
+        pev = pev[genotype] + ((h @ cov) * h).sum(1)
+        return mean[:, None], pev[:, None]
+
+    return joint
 
 
 def _summaries(**signals: np.ndarray) -> dict:

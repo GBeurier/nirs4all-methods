@@ -13,7 +13,9 @@ from benchmarks.campaign.large_data import cases, measure
 
 
 def test_catalogue() -> None:
-    assert len(cases.MODEL) == 288
+    assert cases.MODEL.keys() == {
+        path.stem for path in (cases.ROOT / "catalog/methods").glob("*.yaml")
+    }
     assert list(cases.manifest()) == sorted(cases.manifest())
     published = set()
     for method, entry in cases.MODEL.items():
@@ -40,6 +42,17 @@ def test_catalogue() -> None:
         "aom_pop.aom_chain_scores",
         "augmentation.noise.gaussian_noise",
         "diagnostics.bh_adjust",
+        "diagnostics.genomic.panel_stability",
+        "diagnostics.model_comparison",
+        "models.genomic.gblup",
+        "models.genomic.hybrid_gblup",
+        "models.genomic.rkhs",
+        "models.genomic.two_stage",
+        "models.mixed.mixed_model",
+        "selection.genomic.ld_prune",
+        "selection.genomic.marker_qc",
+        "utilities.genomic.candidate_rank",
+        "utilities.genomic.inbred_parents",
         "diagnostics.explain.linear_shap",
         "diagnostics.preflight_qualification",
         "filters.high_leverage",
@@ -178,6 +191,10 @@ def test_refusal_and_limit(tmp_path: Path) -> None:
     [
         "aom_pop.aom_pls_superblock",
         "aom_pop.ridge_superblock",
+        "diagnostics.genomic.panel_stability",
+        "models.genomic.two_stage",
+        "utilities.genomic.candidate_rank",
+        "utilities.genomic.inbred_parents",
         "diagnostics.spectral_noise_proxy",
         "diagnostics.spectral_reference_qc",
         "diagnostics.spectral_events_qc",
@@ -201,6 +218,10 @@ def test_reference_outputs(method: str) -> None:
     data = cases.prepare(method, 60, 40)
     actual = cases.native(method, data)()
     expected = reference(method, data)()
+    if method == "utilities.genomic.candidate_rank":
+        # The stock call returns positions, while the role returns candidate IDs.
+        ids = cases.options(method, data)[1]["factors"]["id"]
+        np.testing.assert_array_equal(actual["selected"], ids[expected.pop("selected")])
     if isinstance(expected, dict):
         assert expected.keys() <= actual.keys()
         for key, value in expected.items():

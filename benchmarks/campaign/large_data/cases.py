@@ -26,6 +26,8 @@ WIDTHS = {
     "diagnostics.regression_scores": 1,
     "model_selection.normalize_loss": 1,
     "model_selection.relative_gain": 2,
+    "models.mixed.mixed_model": 2,
+    "utilities.genomic.candidate_rank": 1,
     "utilities.concentration_sampler": 1,
     "utilities.ragged_summary": 1,
 }
@@ -107,11 +109,21 @@ SETTINGS = {
         "arithmetic": "float32",
     },
     "augmentation.splines.spline_smoothing": {"preset": "scipy_1_18_1"},
+    "diagnostics.genomic.panel_stability": {"n_draws": 99},
     "diagnostics.hdbscan": {"preset": "hdbscan_generic"},
     "diagnostics.paired_bootstrap": {"n_resamples": 199},
     "diagnostics.preflight_noise_proxy": {"window_length": 7, "polyorder": 2},
     "filters.x_outlier": {"method": "robust_mahalanobis"},
     "models.ensembles.boosting_pls": {"n_estimators": 1, "learning_rate": 1.0},
+    "models.genomic.gblup": {"relationship": "additive", "reml": True},
+    "models.genomic.hybrid_gblup": {"reml": True, "max_iter": 150},
+    "models.genomic.rkhs": {"gamma": 1.0, "reml": True},
+    "models.genomic.two_stage": {
+        "fixed": "~trial",
+        "stage_variance": [0.6, 1.0],
+        "variance": [1.4],
+    },
+    "models.mixed.mixed_model": {"fixed": "treatment", "random": "block", "reml": True},
     "models.local.lw_pls": {"lambda_in_similarity": 0.0},
     "models.neural.multibranch_regressor": {"epochs": 3},
     "models.multiblock.on_pls": {"preset": "onpls_0_0_1"},
@@ -145,18 +157,109 @@ SETTINGS = {
     "preprocessing.scatter.piecewise_snv": {"segments": 3, "preset": "psnv"},
     "selection.uve": {"preset": "plsvarsel", "min_features": -1},
     "selection.ga": {"preset": "plsvarsel"},
+    "selection.genomic.ld_prune": {"window_size": 50, "threshold": 0.8},
+    "selection.genomic.marker_qc": {
+        "min_maf": 0.1,
+        "max_missing": 0.0,
+        "min_hwe": 0.01,
+    },
     "selection.ipw": {"preset": "plsvarsel"},
     "selection.t2": {"alpha_thresholds": [0.2, 0.15, 0.1, 0.05]},
     "splitters.kennard_stone": {"test_size": 0.25},
     "utilities.concentration_sampler": {"n_samples": 20},
+    "utilities.genomic.candidate_rank": {"cutoff": 5},
     "utilities.transfer_metrics": {"paired": True},
 }
+
+
+def _breeding(method: str, n: int, p: int, rng: np.random.Generator) -> Data:
+    row = np.arange(n)
+    axis = np.arange(p) // 100
+    labels, groups = row % 5, row // 10
+    target = None
+    if method == "models.mixed.mixed_model":
+        x = np.column_stack((labels, groups)).astype(float)
+        y = 2 + labels / 2 + rng.normal(size=groups[-1] + 1)[groups]
+    elif method == "utilities.genomic.candidate_rank":
+        groups = row // 50
+        x = rng.normal(size=(n, 1)).round(1)
+        y = x[:, 0]
+    elif method == "utilities.genomic.inbred_parents":
+        # Disjoint 4 by 5 mating designs keep exact enumeration feasible.
+        labels = row // 5
+        groups = 5 * (row // 20) + row % 5
+        a = rng.binomial(1, 0.45, (labels.max() + 1, p))
+        b = rng.binomial(1, 0.45, (groups.max() + 1, p))
+        x = (a[labels] + b[groups]).astype(float)
+        x[:, 0] = 1  # Both parental orientations fit.
+        x[0, 1], x[1, 1] = 0, 2  # Conflicting calls for one mother.
+        y = x[:, 0]
+    elif method == "models.genomic.hybrid_gblup":
+        # Reserve the diagonal for prediction. Every parent occurs in training.
+        k = min(12, max(3, int(np.sqrt(n // 4))))
+        a, b = 2.0 * rng.binomial(1, 0.45, (2, k, p // 2))
+        labels = row % k
+        groups = (labels + 1 + row // k % (k - 1)) % k
+        x = np.c_[a[labels], b[groups]]
+        target = np.c_[a, b]
+        y = 2 + a[labels, 0] + b[groups, 1] + (a[labels, 2] - 1) * (b[groups, 3] - 1)
+    else:
+        if method in ("models.genomic.gblup", "models.genomic.rkhs"):
+            groups = row % min(250, n // 2)
+            target = rng.binomial(2, 0.4, (20, p)).astype(float)
+        elif method == "models.genomic.two_stage":
+            trials = 5 if n >= 1000 else 2
+            count = min(100, n // (2 * trials))
+            groups, labels = row % count, row // count % trials
+        else:
+            groups = row
+        x = rng.binomial(2, 0.4, (groups.max() + 1, p)).astype(float)[groups]
+        y = x[:, 0] - 1.5 * x[:, 2]
+        if method == "models.genomic.two_stage":
+            y += labels + rng.normal(size=(n + count - 1) // count)[row // count]
+        if method == "selection.genomic.marker_qc":
+            x[:, ::20] = 2 * (row % 2)[:, None]
+            x[:, 1::20] = 0
+            x[0, 1::20] = 1
+        if method == "selection.genomic.ld_prune":
+            for j in range(2, p, 10):
+                x[:, j - 1] = x[:, j - 2]
+                x[:, j] = 2 - x[:, j - 2]
+    y = y + rng.normal(0, 0.7, n)
+    return Data(x, y, labels, groups, axis, target)
+
+
+def _panels(data: Data) -> tuple[np.ndarray, dict]:
+    # Select markers in two independent halves, then shuffle within chromosome and MAF.
+    x, y, _, _, chrom, _ = data
+    freq = x.mean(0) / 2
+    bins = (np.minimum(freq, 1 - freq) * 10).astype(int)
+    panels = np.zeros((2, x.shape[1]))
+    for i in range(2):
+        trait = y[i::2]
+        score = np.abs((trait - trait.mean()) @ x[i::2])
+        panels[i, score.argsort()[-max(1, x.shape[1] // 10) :]] = 1
+    rng = np.random.default_rng(375)
+    count = SETTINGS["diagnostics.genomic.panel_stability"]["n_draws"]
+    draws = np.empty((count, *panels.shape))
+    strata = 10 * chrom + bins
+    for s in np.unique(strata):
+        cols = np.flatnonzero(strata == s)
+        draws[:, :, cols] = rng.permuted(
+            np.broadcast_to(panels[:, cols], (count, 2, len(cols))), axis=2
+        )
+    return panels, {
+        "factors": {"chromosome": chrom.astype(str), "maf_bin": bins.astype(str)},
+        "X_target": draws.reshape(-1, x.shape[1]),
+    }
 
 
 def prepare(method: str, n: int, p: int) -> Data:
     p = WIDTHS.get(method, p)
 
     rng = np.random.default_rng(0)
+    if ".genomic." in method or method == "models.mixed.mixed_model":
+        return _breeding(method, n, p, rng)
     x = (
         rng.normal(size=(n, p))
         if method
@@ -172,6 +275,13 @@ def prepare(method: str, n: int, p: int) -> Data:
     labels = (y > np.median(y)).astype(np.int32)
     groups = (np.arange(n) // 4 % 2).astype(np.int32)
     axis = np.arange(p, dtype=float) + 900
+    if method == "diagnostics.model_comparison":
+        x = (
+            0.5
+            + rng.normal(0, 0.1, (n, 1))
+            + rng.normal(0, 0.05, (n, p))
+            + np.linspace(0, 0.01, p)
+        ).round(3)
     if method == "diagnostics.classification_metrics":
         x = (np.arange(n) % 3).astype(float)[:, None].copy()
         y = (x[:, 0] + (np.arange(n) % 5 == 0)) % 3
@@ -315,6 +425,37 @@ def options(method: str, data: Data) -> tuple[dict, dict]:
         and f != "y"
         and (f != "labels" or spec["roles"] == ["generic"])
     }
+    if method == "diagnostics.model_comparison":
+        params.update(test="friedman", posthoc="nemenyi" if p <= 200 else "holm")
+        if p > 200:
+            params["control"] = 0
+    if method == "selection.genomic.ld_prune":
+        kwargs["feature_groups"] = axis
+    if method in ("models.genomic.gblup", "models.genomic.rkhs"):
+        kwargs["groups"] = groups
+    if method == "models.mixed.mixed_model":
+        kwargs["factors"] = {
+            "treatment": labels.astype(str),
+            "block": groups.astype(str),
+        }
+    if method in ("models.genomic.hybrid_gblup", "utilities.genomic.inbred_parents"):
+        kwargs["factors"] = {
+            "mother": np.char.add("m", labels.astype(str)),
+            "father": np.char.add("f", groups.astype(str)),
+        }
+    if method == "models.genomic.two_stage":
+        blocks = np.arange(n) // ((groups.max() + 1) * (labels.max() + 1))
+        kwargs["factors"] = {
+            "genotype": groups.astype(str),
+            "trial": labels.astype(str),
+            "block": blocks.astype(str),
+        }
+        kwargs["sample_weight"] = np.linspace(0.25, 2, n)
+    if method == "utilities.genomic.candidate_rank":
+        kwargs["factors"] = {
+            "id": np.arange(n).astype(str),
+            "group": groups.astype(str),
+        }
     if method.startswith("aom_pop."):
         _aom_options(method, n, params, kwargs)
     if method == "augmentation.drift.linear_drift":
@@ -457,6 +598,10 @@ def native(method: str, data: Data) -> Callable[[], object]:
     role = spec["roles"][-1]
     params, kwargs = options(method, data)
     cls = roles.method_class(method)
+    if method == "diagnostics.genomic.panel_stability":
+        x, kwargs = _panels(data)
+    if method == "models.mixed.mixed_model":
+        return lambda: cls(**params).fit(y=y, **kwargs).fit_result_["variance"]
     target = (
         y
         if spec["inputs"]["y"] == "required"
@@ -472,6 +617,17 @@ def native(method: str, data: Data) -> Callable[[], object]:
         if role == "splitter":
             return list(op.split(x, target, **kwargs))
         op.fit(x, target, **kwargs)
+        if method.startswith("selection.genomic."):
+            return op.selected_indices_
+        if method == "models.genomic.two_stage":
+            query = op.query(
+                "predict", X=x, factors={"trial": kwargs["factors"]["trial"]}
+            )
+            return query["mean"], query["pev"]
+        if method == "models.genomic.hybrid_gblup":
+            return op.fit_result_["variance"], op.predict(data.target)
+        if method in ("models.genomic.gblup", "models.genomic.rkhs"):
+            return op.predict(data.target)
         if role == "sample_filter":
             return op.get_mask(x, target)
         if role in ("transformer", "selector"):
@@ -547,11 +703,13 @@ PACKAGES = {
     "diagnostics.explain.model_agnostic": "shap",
     "diagnostics.explain.tree_shap": "shap",
     "diagnostics.factor_association_exact": "scipy",
+    "diagnostics.genomic.panel_stability": "scipy",
     "diagnostics.group_means": "pandas",
     "diagnostics.hdbscan": "hdbscan",
     "diagnostics.holm_adjust": "stats",
     "diagnostics.linear_sum_assignment": "scipy",
     "diagnostics.local_density": "dbscan",
+    "diagnostics.model_comparison": "scipy",
     "diagnostics.model_selection": "caret",
     "diagnostics.paired_bootstrap": "scipy",
     "diagnostics.pca_monitor": "mdatools",
@@ -594,10 +752,15 @@ PACKAGES = {
     "models.ensembles.boosting_pls": "pls",
     "models.ensembles.componentwise_boosting": "mboost",
     "models.ensembles.random_subspace_pls": "scikit-learn",
+    "models.genomic.gblup": "rrBLUP",
+    "models.genomic.hybrid_gblup": "sommer",
+    "models.genomic.rkhs": "rrBLUP",
+    "models.genomic.two_stage": "numpy",
     "models.heads.pls_cox": "plsRcox",
     "models.heads.pls_glm": "plsRglm",
     "models.local.local_ridge": "numpy",
     "models.local.lw_pls": "lwpls",
+    "models.mixed.mixed_model": "lme4",
     "models.multiblock.mb_pls": "MBAnalysis",
     "models.multiblock.mb_pls_standardized_simpls": "MBAnalysis",
     "models.multiblock.o2pls": "OmicsPLS",
@@ -711,6 +874,8 @@ PACKAGES = {
     "selection.cars": "auswahl",
     "selection.enpls_fs": "enpls",
     "selection.ga": "plsVarSel",
+    "selection.genomic.ld_prune": "gaston",
+    "selection.genomic.marker_qc": "gaston",
     "selection.interval": "numpy",
     "selection.interval_select": "mdatools",
     "selection.ipw": "plsVarSel",
@@ -739,6 +904,8 @@ PACKAGES = {
     "splitters.spxy": "IOS",
     "utilities.concentration_sampler": "numpy",
     "utilities.finite_column_quantiles": "numpy",
+    "utilities.genomic.candidate_rank": "scipy",
+    "utilities.genomic.inbred_parents": "Python",
     "utilities.hotelling_t2": "specProc",
     "utilities.moments": "numpy",
     "utilities.q_residuals": "specProc",
@@ -785,6 +952,7 @@ NOTES = {
     "diagnostics.energy_distance": "Use nineteen permutations.",
     "diagnostics.explain.linear_shap": "Use the first spectrum as the background and unit coefficients.",
     "diagnostics.explain.tree_shap": "Use one decision stump with two leaves.",
+    "diagnostics.genomic.panel_stability": "Compare two top-decile marker panels from half-cohorts and 99 shared chromosome and MAF matched draws.",
     "diagnostics.hdbscan": "Use the generic HDBSCAN convention for counting neighbors.",
     "diagnostics.model_selection": "The reference applies the one-standard-error rule only.",
     "diagnostics.paired_bootstrap": "Use 199 paired resamples.",
@@ -811,6 +979,11 @@ NOTES = {
     "models.ensembles.boosting_pls": "Use one boosting stage with learning rate one.",
     "models.ensembles.moment_stack": "Stack ridge and PLS with one or two components in three folds.",
     "models.ensembles.random_subspace_pls": "Random feature subsets can differ.",
+    "models.genomic.gblup": "Fit additive REML on replicated plots (up to 250 genotypes) and predict 20 new genotypes.",
+    "models.genomic.hybrid_gblup": "Fit parental and interaction REML on paired inbred panels and predict withheld diagonal crosses.",
+    "models.genomic.rkhs": "Fit Gaussian REML with gamma one on replicated plots (up to 250 genotypes) and predict 20 new genotypes.",
+    "models.genomic.two_stage": "Predict weighted plots and prediction error variances with fixed block, residual and genetic variances 0.6, 1 and 1.4. Compare with joint GLS.",
+    "models.mixed.mixed_model": "Fit REML with five treatments and a random intercept per block of ten plots. The two columns label factors.",
     "models.local.lw_pls": "Use localization three on all rows with zero similarity penalty.",
     "models.multiblock.on_pls": "Project both blocks to their joint scores. Use the OnPLS 0.0.1 preset.",
     "models.multiblock.so_pls": "Use one component per block.",
@@ -851,6 +1024,8 @@ NOTES = {
     "selection.cars": "Select three features with three CARS runs, ten samples per run and three folds.",
     "selection.enpls_fs": "Use five runs with at most two components and keep three features.",
     "selection.ga": "Use the plsVarSel genetic search preset.",
+    "selection.genomic.ld_prune": "Keep the first marker within each chromosome at squared correlation above 0.8 in windows of 50.",
+    "selection.genomic.marker_qc": "Require complete calls, MAF at least 0.1 and exact HWE p-value at least 0.01.",
     "selection.interval_select": "Use three interleaved folds.",
     "selection.irf": "Start with three intervals and run eight iterations with two components and three folds.",
     "selection.uve": "Use three Monte Carlo subsets with the plsVarSel preset.",
@@ -867,6 +1042,8 @@ NOTES = {
     "splitters.kmeans": "Use one k-means++ trial per training center and split by unique Lloyd representatives. Initial centers can differ.",
     "utilities.concentration_sampler": "Draw twenty concentration samples.",
     "utilities.finite_column_quantiles": "Compute the quartiles and finite counts.",
+    "utilities.genomic.candidate_rank": "Rank one breeding value per candidate within groups of 50. Keep the top five including ties.",
+    "utilities.genomic.inbred_parents": "Infer parental calls from independent four by five crosses. The reference enumerates each family separately.",
     "utilities.hotelling_t2": "The reference uses the Hotelling statistic from the PCA residual calculation.",
     "utilities.ragged_summary": "Split the series at one quarter and one half of its length.",
     "utilities.sweep": "The reference runs ridge cross-validation only.",
@@ -881,6 +1058,12 @@ def note(method: str, n: int, p: int) -> str:
             "Use exact SHAP with two background rows."
             if p <= 5
             else "Use four groups and four permutations. Exact SHAP does not cover this setting."
+        )
+    if method == "diagnostics.model_comparison":
+        return (
+            "Compare matched scores by Friedman with all Nemenyi pairs."
+            if p <= 200
+            else "Compare matched scores by Friedman with Holm adjustment against model zero."
         )
     if method == "diagnostics.factor_association_exact":
         return (
