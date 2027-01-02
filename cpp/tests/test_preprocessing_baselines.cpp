@@ -400,15 +400,16 @@ void verify_airpls_parity() {
         N4M_TEST_REQUIRE(n4m_transform_airpls_transform(h, Xv, Yv) == N4M_OK);
         double abs_tol = 1e-7;
         double rel_tol = 1e-8;
-        if (c.name == "high_lam" || c.name == "tight_tol_short") {
+        if (c.name == "high_lam") {
             abs_tol = 1e-6;
             rel_tol = 1e-5;
         }
         if (c.name == "tight_tol_short") {
-            // This case is ill-conditioned. The fixture itself is 8.46e-4 from
-            // a 60-digit control (parity M3 batch A). The 1e-4 tolerance bounds
-            // implementation spread, not accuracy.
-            abs_tol = 1e-4;
+            // Four rows pass through a solve with two weighted channels, where
+            // the sign of a zero residual is rounding. The expected values come
+            // from parity/scripts/airpls_precision_diagnostic.py at 80 digits.
+            abs_tol = 1e-8;
+            rel_tol = 0.0;
         }
         ::n4m_testing::assert_close(out, c.expected_output,
                                      "airpls/" + c.name,

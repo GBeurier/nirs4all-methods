@@ -110,6 +110,7 @@ BASIS = {
     "composed-primitives": "Built from published operations",
     "authors-code": "Authors’ implementation",
     "published-source": "Published source",
+    "analytic-witness": "Calculated from the definition",
     "equivalent": "Equivalent in the comparison",
     "equivalent-on-domain": "Equivalent under the stated conditions",
     "known-divergence": "Known difference",

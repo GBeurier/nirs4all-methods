@@ -188,7 +188,7 @@ def test_airpls_refuses_every_singular_system_the_authors_refuse():
             assert "NUMERICAL_FAILURE" in str(error)
             refused.add(i)
     assert set(np.flatnonzero(~baselines.rows_solved(run))) <= refused
-    assert refused == {0, 1, 3, 8, 11, 13, 20, 21, 22}
+    assert refused == {0, 1, 3, 8, 11, 13, 17, 20, 21, 22}
 
 
 def test_airpls_singular_precision_witness():
@@ -198,7 +198,8 @@ def test_airpls_singular_precision_witness():
 
     _, evaluate = scenario_data("pls-normal-tall-v1")
     rows = [control(x, 80, 0.0, 0.0) for x in evaluate]
-    assert {i for i, (y, _, _) in enumerate(rows) if y is None} == {0, 1, 3, 8, 11, 13, 20, 21, 22}
+    assert {i for i, (y, _, _) in enumerate(rows) if y is None} == {0, 1, 3, 8, 11, 13, 17, 20, 21, 22}
+    # Row 17 reaches two anchors: their residual is exactly zero, so one of them is lost at the next solve.
     assert rows[17][1] == 5
 
 

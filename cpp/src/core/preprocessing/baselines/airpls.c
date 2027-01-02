@@ -210,6 +210,13 @@ n4m_status_t n4m_pp_airpls_state_apply(const n4m_pp_airpls_state_t* state,
             for (int64_t i = 0; i < n; ++i) {
                 residual[i] = !state->subtract_residual && w[i] > 0.0 ? Az[i] / w[i] : y[i] - z[i];
             }
+            /* With as many weighted channels as the order, the baseline passes
+             * through them: their residual is zero, whatever its rounded sign. */
+            if (refined && positive == state->difference_order) {
+                for (int64_t i = 0; i < n; ++i) {
+                    if (w[i] > 0.0) residual[i] = 0.0;
+                }
+            }
             /* Reuse the product buffer for the negative residuals. Pairwise
              * summation limits rounding amplified by the exponential update. */
             size_t negatives = 0;

@@ -932,7 +932,7 @@ PRIMARY_BASIS = {
     "established-package": "Established published implementation",
     "published-source": "Published source implementation",
     "composed-primitives": "Reviewed composition of published primitives",
-    "analytic-witness": "Analytic witness of an original n4m method",
+    "analytic-witness": "Independent calculation from the definition",
 }
 
 

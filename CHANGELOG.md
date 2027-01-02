@@ -30,6 +30,7 @@ These corrections change results:
 
 - Direct standardization, PDS, robust DS and SAPS no longer shrink the intercept with the ridge penalty. An offset between two instruments is now corrected completely.
 - `AsLS`, `ArPLS`, `IAsLS` and `AirPLS` keep their digits with a large background and a strong penalty. On a spectrum of 60,000 counts with `lam=1e9`, the corrected signal was wrong by 1 % to 4 %. The error is now below 1e-12.
+- `AirPLS` with zero edge weights no longer lets rounding decide when the baseline passes through its last two weighted channels. On such spectra the error was up to 1e-3.
 - The mixed model no longer depends on the mean of the response. With a mean near 1,000,000 it could report convergence with variances wrong by 30 %.
 - `OnPLS` keeps its precision when two blocks are almost identical.
 - Binned stratified splitters need at least two bins.

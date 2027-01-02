@@ -51,25 +51,30 @@ def _solve(penalty, weights, x, mp):
     return z
 
 
-def control(row: np.ndarray, digits: int, wep: float, p: float) -> tuple[np.ndarray | None, int, np.ndarray]:
+def control(
+    row: np.ndarray, digits: int, wep: float, p: float, lam: int = LAM, max_iter: int = 50, tol: str = "0.001"
+) -> tuple[np.ndarray | None, int, np.ndarray]:
     """Return corrected intensities, solve count and weights of the final system."""
     from mpmath import mp
 
     n = row.size
     diff = np.diff(np.eye(n, dtype=np.int64), 2, axis=0)
-    penalty = LAM * (diff.T @ diff)
+    penalty = lam * (diff.T @ diff)
     head, tail = math.ceil(n * wep), math.floor(n - n * wep) - 1
     with mp.workdps(digits):
         x = [mp.mpf(float(v)) for v in row]
-        limit = mp.mpf("0.001") * sum(map(abs, x))
+        limit = mp.mpf(tol) * sum(map(abs, x))
         w = [mp.mpf(1)] * n
-        for solve in range(1, 52):
+        for solve in range(1, max_iter + 2):
             if sum(v > 0 for v in w) < 2:
                 return None, solve, np.array(w, dtype=float)
             z = _solve(penalty, w, x, mp)
             d = [a - b for a, b in zip(x, z)]
+            if sum(v > 0 for v in w) == 2:
+                # The baseline passes through two anchors exactly. At any precision the sign left there is rounding.
+                d = [mp.mpf(0) if v > 0 else a for a, v in zip(d, w)]
             negative = -sum(v for v in d if v < 0)
-            if negative < limit or solve == 51:
+            if negative < limit or solve == max_iter + 1:
                 return np.array(d, dtype=float), solve, np.array(w, dtype=float)
             w = [
                 mp.exp(-solve * v / negative) if v < 0 else mp.mpf(p if i < head or i >= tail else 0)

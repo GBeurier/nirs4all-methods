@@ -2578,7 +2578,7 @@
    "reference_discrepancy": {
     "mechanism": {
      "source": "airPLS.m (zmzhang/airPLS, 2011-03-30, airPLS 3.0.0) lines 55-57 and 63-65, under GNU Octave 10.3.0",
-     "statement": "With wep = 0 and p = 0, lines 63-65 give zero weight to every nonnegative residual. When one negative residual remains, W + lambda D'D with second differences has a one-dimensional null space, but line 56 chol(W + DD) can still return a factor after rounding, and line 57 returns a baseline that is set by rounding. The 80-digit control (parity/scripts/airpls_precision_diagnostic.py) reaches a solve with one positive weight on rows 0, 1, 3, 8, 11, 13, 20, 21 and 22. Octave returns a baseline on rows 3, 8, 21 and 22."
+     "statement": "With wep = 0 and p = 0, lines 63-65 give zero weight to every nonnegative residual. When one negative residual remains, W + lambda D'D with second differences has a one-dimensional null space, but line 56 chol(W + DD) can still return a factor after rounding, and line 57 returns a baseline that is set by rounding. The 80-digit control (parity/scripts/airpls_precision_diagnostic.py) reaches a solve with one positive weight on rows 0, 1, 3, 8, 11, 13, 17, 20, 21 and 22. On row 17 two channels keep a positive weight first. The baseline passes through both, so their residuals are zero and only the sign of a rounding error could keep one of them. Octave returns a baseline on rows 3, 8, 17, 21 and 22."
     },
     "probe_fixtures": [],
     "witness": {
